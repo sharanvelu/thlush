@@ -31,6 +31,11 @@ export const PAGE_COPY = {
     description: "Sales, tax, discounts and stock, with the same figures in the table, the chart and the export.",
   },
   users: { title: "Users & Roles", description: "Who can sign in, and what they can do." },
+  staff: {
+    title: "Staff",
+    description:
+      "The people who work at the counter. On a shared till, the cashier is picked from this list on every bill.",
+  },
   auditLog: {
     title: "Audit Log",
     description: "Who did what, and when. Entries can't be edited or removed from here.",
