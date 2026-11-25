@@ -12,6 +12,7 @@ export const REPORT_KINDS = [
   "discount",
   "valuation",
   "movements",
+  "feedback",
 ] as const;
 export type ReportKind = (typeof REPORT_KINDS)[number];
 
@@ -74,6 +75,13 @@ export const REPORT_META: Record<
     description: "Stock on hand today, valued at cost.",
     usesRange: false,
     needsInventory: true,
+  },
+  feedback: {
+    label: "Feedback",
+    title: "Customer feedback",
+    description: "Average star ratings from customers who answered the feedback form, for the visit and for each item.",
+    usesRange: true,
+    needsInventory: false,
   },
   movements: {
     label: "Stock movement",
