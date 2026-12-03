@@ -92,12 +92,13 @@ export function CategoryRail({
 }
 
 /**
- * The chosen "tab" entry: card-coloured with a border on three sides, 1px wider than the rail so it covers the
+ * The chosen "tab" entry: card-coloured with a border on three sides, with an accent tint that fades out towards
+ * the box (over `bg-card`, so it ends exactly in the box colour at the joint), 1px wider than the rail so it covers the
  * box's left border. `before` and `after` draw the inside curves above and below it: a quarter-circle border whose
  * card-coloured shadow fills the corner and hides the straight edges underneath.
  */
 const TAB_SELECTED = [
-  "relative -mr-px w-[calc(100%+1px)] rounded-l-lg rounded-r-none border border-r-0 bg-card font-semibold text-foreground",
+  "relative -mr-px w-[calc(100%+1px)] rounded-l-lg rounded-r-none border border-r-0 bg-card bg-linear-to-r from-primary/25 to-transparent font-semibold text-foreground",
   "before:pointer-events-none before:absolute before:right-0 before:bottom-full before:size-3 before:rounded-br-[0.75rem] before:border-r before:border-b before:border-border before:shadow-[0.375rem_0.375rem_0_0.375rem_var(--card)] before:content-['']",
   "after:pointer-events-none after:absolute after:top-full after:right-0 after:size-3 after:rounded-tr-[0.75rem] after:border-t after:border-r after:border-border after:shadow-[0.375rem_-0.375rem_0_0.375rem_var(--card)] after:content-['']",
 ].join(" ");
