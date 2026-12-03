@@ -1,0 +1,7 @@
+# zizmor configuration, found automatically by the zizmor audit in static-code-analyze.yml.
+rules:
+  # self-repository wants local actions referenced as `uses: $/...` instead of `uses: ./...`.
+  # actionlint (the other half of the same CI job) does not accept `$/` yet and fails on it,
+  # so the two cannot both pass. Re-enable this once actionlint supports the syntax.
+  self-repository:
+    disable: true

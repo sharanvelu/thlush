@@ -80,7 +80,7 @@ SSO users are created on first sign-in with the least-privileged role (cashier).
 
 ### Pull request checks
 
-Every pull request to `main` must pass these required checks (workflows in `.github/workflows/`, shared toolchain setup in `.github/actions/setup`, referenced with the self-repository syntax `uses: $/.github/actions/setup` so it always runs at the same commit as the calling workflow; zizmor flags the old `./` form). All of them are check-only: CI never rewrites code. None needs secrets or a database.
+Every pull request to `main` must pass these required checks (workflows in `.github/workflows/`, shared toolchain setup in `.github/actions/setup`). All of them are check-only: CI never rewrites code. None needs secrets or a database.
 
 | Required check         | Workflow                  | What it enforces                                                                                                         |
 | ---------------------- | ------------------------- | ------------------------------------------------------------------------------------------------------------------------ |

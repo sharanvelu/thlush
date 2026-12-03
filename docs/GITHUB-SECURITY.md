@@ -116,6 +116,6 @@ JSON
 
 ## 4. Keeping it that way
 
-- Changes to `.github/**` are checked by `actionlint` and `zizmor`, and are the highest-risk edits. Have a second person review them once you have one, and add `.github/ @<owner>` to `CODEOWNERS` with a stricter owner if the team grows.
+- Changes to `.github/**` are checked by `actionlint` and `zizmor` (configured in `.github/zizmor.yml`, which turns off only the `self-repository` rule because actionlint does not accept the `$/` syntax it asks for yet), and are the highest-risk edits. Have a second person review them once you have one, and add `.github/ @<owner>` to `CODEOWNERS` with a stricter owner if the team grows.
 - Dependabot opens grouped weekly PRs for npm packages and for pinned actions. Majors are manual.
 - Re-check this page when you rename the repo, move it to an org, or change the default branch.
