@@ -22,7 +22,7 @@ import {
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useMemo, useState, useTransition } from "react";
 import { toast } from "sonner";
-import { CategoryRail, CategoryStrip } from "@/components/categories/category-rail";
+import { CategoryRail, CategoryStrip, TAB_RAIL_CLASS } from "@/components/categories/category-rail";
 import { ConfirmDialog } from "@/components/common/confirm-dialog";
 import { EmptyState } from "@/components/layout/empty-state";
 import { PageHeader } from "@/components/layout/page-header";
@@ -305,12 +305,7 @@ export function MenuView({
 
       {/* In the sidebar layout the categories sit beside everything below, once there is room (56rem). */}
       <div className="@container/menu">
-        <div
-          className={cn(
-            sidebar &&
-              "@min-[56rem]/menu:grid @min-[56rem]/menu:grid-cols-[14rem_minmax(0,1fr)] @min-[56rem]/menu:items-start @min-[56rem]/menu:gap-6",
-          )}
-        >
+        <div className={cn(sidebar && "@min-[56rem]/menu:grid @min-[56rem]/menu:grid-cols-[14rem_minmax(0,1fr)]")}>
           {sidebar ? (
             <CategoryRail
               categories={categories}
@@ -318,10 +313,23 @@ export function MenuView({
               total={railTotal}
               selected={query.category ?? null}
               onSelect={selectCategory}
-              className="hidden overflow-y-auto rounded-xl border bg-card/40 p-1.5 @min-[56rem]/menu:sticky @min-[56rem]/menu:top-20 @min-[56rem]/menu:flex @min-[56rem]/menu:max-h-[calc(100dvh-6rem)]"
+              variant="tab"
+              // Flush against the box (no grid gap) so the chosen category joins it. The box stretches to at
+              // least the rail's height, so the chosen tab always has box beside it.
+              className={cn(
+                TAB_RAIL_CLASS,
+                "hidden self-start @min-[56rem]/menu:sticky @min-[56rem]/menu:top-20 @min-[56rem]/menu:flex @min-[56rem]/menu:max-h-[calc(100dvh-6rem)]",
+              )}
             />
           ) : null}
-          <div className="min-w-0">
+          <div
+            className={cn(
+              "min-w-0",
+              // The box the chosen category joins: same colour and border as the tab (TAB_PANEL_CLASS).
+              sidebar &&
+                "@min-[56rem]/menu:rounded-xl @min-[56rem]/menu:border @min-[56rem]/menu:bg-card @min-[56rem]/menu:p-4",
+            )}
+          >
             {/* Toolbar */}
             <div className="mb-4 flex flex-wrap items-center gap-2" role="search">
               <div className="relative min-w-52 flex-1 sm:max-w-xs">
