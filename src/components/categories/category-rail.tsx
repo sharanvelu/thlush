@@ -28,15 +28,43 @@ interface CategoryNavProps {
 }
 
 /**
+ * "list": each entry is a pill and the chosen one is filled with the accent.
+ * "tab": the chosen entry joins the box to its right like a folder tab, with rounded
+ * inside corners where the two meet. The rail must sit flush against that box (no gap); see `TAB_RAIL_CLASS`.
+ */
+export type RailVariant = "list" | "tab";
+
+/**
+ * The box a "tab" rail joins needs `rounded-xl border bg-card`: the same colour and border as the chosen entry.
+ * Write the classes out at the call site (with any variant prefix in full) so Tailwind can find them.
+ */
+
+/**
+ * Classes for a "tab" rail. It reaches 1rem into the box and pads that back out, so the chosen entry (1px past the
+ * rail) and its corner curves (0.75rem) are not cut off when the rail scrolls. The vertical padding keeps the
+ * curves clear of the box's own rounded corners. Stacked above the box so the entry covers the box's border.
+ */
+export const TAB_RAIL_CLASS = "relative z-10 -mr-4 overflow-y-auto py-6 pr-4";
+
+/**
  * Category sidebar for the "sidebar" menu layout (billing screen and menu list): "All items", then each
  * category with its icon, colour and item count. Picking one shows only that category's items.
  */
-export function CategoryRail({ categories, counts, total, selected, onSelect, paused, className }: CategoryNavProps) {
+export function CategoryRail({
+  categories,
+  counts,
+  total,
+  selected,
+  onSelect,
+  paused,
+  variant = "list",
+  className,
+}: CategoryNavProps & { variant?: RailVariant }) {
   return (
     <nav aria-label="Categories" className={cn("flex min-h-0 flex-col", className)}>
       <ul className={cn("flex flex-col gap-1 transition-opacity", paused && "opacity-50")}>
         <li>
-          <RailButton selected={selected === null} onClick={() => onSelect(null)} count={total}>
+          <RailButton variant={variant} selected={selected === null} onClick={() => onSelect(null)} count={total}>
             <span className="flex size-7 shrink-0 items-center justify-center rounded-md bg-muted text-muted-foreground">
               <LayoutGrid className="size-4" aria-hidden />
             </span>
@@ -45,7 +73,12 @@ export function CategoryRail({ categories, counts, total, selected, onSelect, pa
         </li>
         {categories.map((c) => (
           <li key={c.id}>
-            <RailButton selected={selected === c.id} onClick={() => onSelect(c.id)} count={counts.get(c.id) ?? 0}>
+            <RailButton
+              variant={variant}
+              selected={selected === c.id}
+              onClick={() => onSelect(c.id)}
+              count={counts.get(c.id) ?? 0}
+            >
               <CategoryBadge icon={c.icon} color={c.color} className="size-7 rounded-md" />
               <span className="min-w-0 flex-1 truncate" title={c.name}>
                 {c.name}
@@ -58,17 +91,32 @@ export function CategoryRail({ categories, counts, total, selected, onSelect, pa
   );
 }
 
+/**
+ * The chosen "tab" entry: card-coloured with a border on three sides, 1px wider than the rail so it covers the
+ * box's left border. `before` and `after` draw the inside curves above and below it: a quarter-circle border whose
+ * card-coloured shadow fills the corner and hides the straight edges underneath.
+ */
+const TAB_SELECTED = [
+  "relative -mr-px w-[calc(100%+1px)] rounded-l-lg rounded-r-none border border-r-0 bg-card font-semibold text-foreground",
+  "before:pointer-events-none before:absolute before:right-0 before:bottom-full before:size-3 before:rounded-br-[0.75rem] before:border-r before:border-b before:border-border before:shadow-[0.375rem_0.375rem_0_0.375rem_var(--card)] before:content-['']",
+  "after:pointer-events-none after:absolute after:top-full after:right-0 after:size-3 after:rounded-tr-[0.75rem] after:border-t after:border-r after:border-border after:shadow-[0.375rem_-0.375rem_0_0.375rem_var(--card)] after:content-['']",
+].join(" ");
+
 function RailButton({
+  variant,
   selected,
   onClick,
   count,
   children,
 }: {
+  variant: RailVariant;
   selected: boolean;
   onClick: () => void;
   count: number;
   children: ReactNode;
 }) {
+  const tab = variant === "tab";
+  const filled = selected && !tab;
   return (
     <button
       type="button"
@@ -77,15 +125,16 @@ function RailButton({
       className={cn(
         "flex min-h-11 w-full items-center gap-2.5 rounded-lg px-2 py-1.5 text-left text-sm transition-colors outline-none",
         "focus-visible:ring-2 focus-visible:ring-ring motion-reduce:transition-none",
-        selected ? "bg-primary font-medium text-primary-foreground" : "text-foreground hover:bg-accent",
+        filled && "bg-primary font-medium text-primary-foreground",
+        tab && selected && TAB_SELECTED,
+        // Unselected tabs stop short of the box, so only the chosen one touches it.
+        tab && !selected && "w-[calc(100%-0.5rem)]",
+        !selected && "text-foreground hover:bg-accent",
       )}
     >
       {children}
       <span
-        className={cn(
-          "shrink-0 text-xs tabular-nums",
-          selected ? "text-primary-foreground/80" : "text-muted-foreground",
-        )}
+        className={cn("shrink-0 text-xs tabular-nums", filled ? "text-primary-foreground/80" : "text-muted-foreground")}
       >
         {count}
       </span>
