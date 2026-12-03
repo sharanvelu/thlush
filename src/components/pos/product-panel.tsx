@@ -1,9 +1,10 @@
 "use client";
 
 import { ChevronsDownUp, ChevronsUpDown, LayoutGrid, List, Minus, Plus, Search, SearchX, X } from "lucide-react";
-import { useMemo, useState, type KeyboardEvent, type ReactNode, type RefObject } from "react";
+import { useMemo, useState, type KeyboardEvent, type RefObject } from "react";
 import { toast } from "sonner";
 import { CategoryBadge } from "@/components/categories/category-icon";
+import { CategoryRail, CategoryStrip, TAB_RAIL_CLASS } from "@/components/categories/category-rail";
 import { EmptyState } from "@/components/layout/empty-state";
 import { GroupLabel } from "@/components/menu/menu-group";
 import { ItemThumb, VegMark } from "@/components/menu/menu-primitives";
@@ -15,6 +16,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { useCollapsedGroups } from "@/hooks/use-collapsed-groups";
+import { countByCategory } from "@/lib/menu-layout";
 import { D, formatMoney, type Dec } from "@/lib/money";
 import { cn } from "@/lib/utils";
 
@@ -68,6 +70,8 @@ export function ProductPanel({
   const accordion = useCollapsedGroups(STORAGE_KEY);
 
   const term = query.trim().toLowerCase();
+  const sidebar = settings.menuLayout === "sidebar";
+  const counts = useMemo(() => countByCategory(items), [items]);
 
   const visible = useMemo(() => {
     return items.filter((item) => {
@@ -95,7 +99,7 @@ export function ProductPanel({
   // Groups stay open while searching or when one category is chosen, so nothing is hidden by accident.
   const alwaysOpen = term !== "" || categoryId !== null;
   const collapsed = alwaysOpen ? new Set<number>() : accordion.collapsed;
-  const canCollapseAll = !alwaysOpen && groups.length > 1;
+  const canCollapseAll = !sidebar && !alwaysOpen && groups.length > 1;
   const allCollapsed = groups.length > 0 && groups.every((g) => collapsed.has(g.category.id));
 
   const pick = (item: PosItem) => {
@@ -150,8 +154,92 @@ export function ProductPanel({
       ? "grid grid-cols-1 gap-3 @min-[18rem]/panel:grid-cols-2 @min-[28rem]/panel:grid-cols-3"
       : "flex flex-col gap-2";
 
+  const emptyHint = sidebar ? "Pick another category." : "Pick another category above.";
+
+  // Items for the sidebar layout: plain headings, no accordion, since the sidebar already narrows the list.
+  const sidebarList = (
+    <div className="flex flex-col gap-5">
+      {term ? (
+        <p className="text-sm text-muted-foreground" role="status">
+          Showing matches from every category. Clear the search to browse by category again.
+        </p>
+      ) : null}
+      {groups.map(({ category, items: groupItems }) => {
+        const headingId = `pos-cat-${category.id}`;
+        return (
+          <section key={category.id} aria-labelledby={headingId}>
+            <h2 id={headingId} className="mb-2 flex items-center gap-2.5 text-sm">
+              <CategoryBadge icon={category.icon} color={category.color} className="size-7 rounded-md" />
+              <span className="truncate font-semibold">{category.name}</span>
+              <span className="shrink-0 text-xs font-normal text-muted-foreground tabular-nums">
+                {groupItems.length} {groupItems.length === 1 ? "item" : "items"}
+              </span>
+            </h2>
+            <ul className={listClass}>{groupItems.map(renderItem)}</ul>
+          </section>
+        );
+      })}
+    </div>
+  );
+
+  const groupedList = (
+    <div className="flex flex-col gap-3">
+      {groups.map(({ category, items: groupItems }) => {
+        const expanded = !collapsed.has(category.id);
+        const headingId = `pos-group-${category.id}`;
+        const panelId = `pos-group-panel-${category.id}`;
+        return (
+          <section key={category.id} aria-labelledby={headingId} className="rounded-xl border bg-card/40 px-3 py-1">
+            <GroupLabel
+              item={{
+                categoryName: category.name,
+                categoryColor: category.color,
+                categoryIcon: category.icon,
+                categoryStatus: "active",
+              }}
+              onPage={groupItems.length}
+              total={groupItems.length}
+              headingId={headingId}
+              expanded={expanded}
+              onToggle={() => accordion.toggle(category.id)}
+              controlsId={panelId}
+            />
+            <div id={panelId} hidden={!expanded} className="pt-2 pb-3">
+              {expanded ? <ul className={listClass}>{groupItems.map(renderItem)}</ul> : null}
+            </div>
+          </section>
+        );
+      })}
+    </div>
+  );
+
+  // Its own container, so the item columns follow the space beside the category sidebar, not the whole panel.
+  const results = (
+    <div
+      className={cn(
+        "@container/panel min-h-0 flex-1 overflow-y-auto px-0.5 pt-1 pb-4",
+        // The box the chosen category joins (sidebar layout, once the sidebar shows): same colour and border as the tab.
+        sidebar &&
+          "@min-[40rem]/products:rounded-xl @min-[40rem]/products:border @min-[40rem]/products:bg-card @min-[40rem]/products:p-3",
+      )}
+      aria-live="polite"
+    >
+      {groups.length === 0 ? (
+        <EmptyState
+          icon={SearchX}
+          title={term ? "No items match" : "No items in this category"}
+          description={term ? "Try another name, category or barcode." : emptyHint}
+        />
+      ) : sidebar ? (
+        sidebarList
+      ) : (
+        groupedList
+      )}
+    </div>
+  );
+
   return (
-    <section aria-label="Menu items" className="@container/panel flex min-h-0 flex-col gap-4">
+    <section aria-label="Menu items" className="@container/products flex min-h-0 flex-col gap-4">
       <div className="flex items-center gap-2">
         <div className="relative flex-1">
           <Search
@@ -219,64 +307,42 @@ export function ProductPanel({
         </ToggleGroup>
       </div>
 
-      <div
-        className={cn("-mx-1 flex gap-2 overflow-x-auto px-1 py-1", term && "opacity-50")}
-        role="group"
-        aria-label="Categories"
-      >
-        <CategoryChip selected={categoryId === null} onClick={() => setCategoryId(null)}>
-          All
-        </CategoryChip>
-        {categories.map((c) => (
-          <CategoryChip key={c.id} selected={categoryId === c.id} onClick={() => setCategoryId(c.id)}>
-            <CategoryBadge icon={c.icon} color={c.color} className="size-5 rounded" />
-            {c.name}
-          </CategoryChip>
-        ))}
-      </div>
-
-      <div className="min-h-0 flex-1 overflow-y-auto px-0.5 pt-1 pb-4" aria-live="polite">
-        {groups.length === 0 ? (
-          <EmptyState
-            icon={SearchX}
-            title={term ? "No items match" : "No items in this category"}
-            description={term ? "Try another name, category or barcode." : "Pick another category above."}
+      {sidebar ? (
+        // Sidebar layout: categories down the left, the chosen category's items in a box beside them, joined to
+        // the chosen category like a folder tab. Below 40rem of panel width the sidebar turns into the chip row,
+        // so the items keep enough room. No gap at that width: the rail must sit flush against the box.
+        <div className="flex min-h-0 flex-1 flex-col gap-3 @min-[40rem]/products:flex-row @min-[40rem]/products:gap-0">
+          <CategoryRail
+            categories={categories}
+            counts={counts}
+            total={items.length}
+            selected={categoryId}
+            onSelect={setCategoryId}
+            paused={term !== ""}
+            variant="tab"
+            // Sticks under the top bar while the page scrolls; in the fixed-height two-pane view it fills the row
+            // and scrolls on its own instead.
+            className={cn(
+              TAB_RAIL_CLASS,
+              "hidden w-52 shrink-0 @min-[40rem]/products:sticky @min-[40rem]/products:top-20 @min-[40rem]/products:flex @min-[40rem]/products:max-h-[calc(100dvh-6rem)] @min-[40rem]/products:self-start @min-[1000px]/pos:max-h-none @min-[1000px]/pos:self-stretch",
+            )}
           />
-        ) : (
-          <div className="flex flex-col gap-3">
-            {groups.map(({ category, items: groupItems }) => {
-              const expanded = !collapsed.has(category.id);
-              const headingId = `pos-group-${category.id}`;
-              const panelId = `pos-group-panel-${category.id}`;
-              return (
-                <section
-                  key={category.id}
-                  aria-labelledby={headingId}
-                  className="rounded-xl border bg-card/40 px-3 py-1"
-                >
-                  <GroupLabel
-                    item={{
-                      categoryName: category.name,
-                      categoryColor: category.color,
-                      categoryIcon: category.icon,
-                      categoryStatus: "active",
-                    }}
-                    onPage={groupItems.length}
-                    total={groupItems.length}
-                    headingId={headingId}
-                    expanded={expanded}
-                    onToggle={() => accordion.toggle(category.id)}
-                    controlsId={panelId}
-                  />
-                  <div id={panelId} hidden={!expanded} className="pt-2 pb-3">
-                    {expanded ? <ul className={listClass}>{groupItems.map(renderItem)}</ul> : null}
-                  </div>
-                </section>
-              );
-            })}
-          </div>
-        )}
-      </div>
+          <CategoryStrip
+            categories={categories}
+            counts={counts}
+            selected={categoryId}
+            onSelect={setCategoryId}
+            paused={term !== ""}
+            className="@min-[40rem]/products:hidden"
+          />
+          {results}
+        </div>
+      ) : (
+        <>
+          <CategoryStrip categories={categories} selected={categoryId} onSelect={setCategoryId} paused={term !== ""} />
+          {results}
+        </>
+      )}
     </section>
   );
 }
@@ -419,29 +485,5 @@ function Notes({ item, state }: { item: PosItem; state: Availability }) {
       {state.label ? <Badge variant="secondary">{state.label}</Badge> : null}
       {hasOptions ? <span className="text-xs text-muted-foreground">Sizes &amp; extras</span> : null}
     </span>
-  );
-}
-
-function CategoryChip({
-  selected,
-  onClick,
-  children,
-}: {
-  selected: boolean;
-  onClick: () => void;
-  children: ReactNode;
-}) {
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      aria-pressed={selected}
-      className={cn(
-        "flex shrink-0 items-center gap-1.5 rounded-full border px-3 py-1.5 text-sm transition-colors",
-        selected ? "border-primary bg-primary text-primary-foreground" : "bg-card hover:bg-accent",
-      )}
-    >
-      {children}
-    </button>
   );
 }

@@ -194,6 +194,22 @@ export async function listMenuItems(
 }
 
 /**
+ * Items per category for the category sidebar on the menu list, with the search and status filters applied
+ * but not the category filter, so every category shows its own count whichever one is chosen.
+ */
+export async function countMenuItemsByCategory(
+  filters: Omit<MenuFilters, "category">,
+): Promise<Record<number, number>> {
+  const rows = await db
+    .select({ categoryId: menuItems.categoryId, n: sql<number>`count(*)`.mapWith(Number) })
+    .from(menuItems)
+    .innerJoin(categories, eq(categories.id, menuItems.categoryId))
+    .where(and(...filterConditions({ q: filters.q, status: filters.status })))
+    .groupBy(menuItems.categoryId);
+  return Object.fromEntries(rows.map((r) => [r.categoryId, r.n]));
+}
+
+/**
  * Everything the billing screen can show: all live items in active categories,
  * in POS tab order. Disabled items are included so the screen can grey them out.
  */

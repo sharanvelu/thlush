@@ -155,7 +155,13 @@ After a bill is saved, the **Bill saved** screen stays open until the cashier cl
 
 ## Billing screen
 
-`/billing` is a two-pane POS: items on the left (search, category chips, grid or list), the bill on the right. On phones the bill opens from a bar at the bottom.
+`/billing` is a two-pane POS: items on the left (search, categories, grid or list), the bill on the right. On phones the bill opens from a bar at the bottom.
+
+**Menu layout.** **Settings > Appearance > Menu layout** sets how items are shown by category, on both the billing screen and the **Menu** page:
+
+- **Grouped** (the default): items under collapsible category headings, with a row of category chips (billing) or a category filter and a **Group by category** switch (Menu page) to narrow the list.
+- **Category sidebar**: categories listed down the left, each with its icon, colour and item count, under **All items**. On both pages the items sit in a box, and the chosen category joins that box like a folder tab, tinted with the accent colour. Clicking a category shows only its items. On the billing screen a search still looks across every category; the sidebar greys out and comes back when the search is cleared. On the Menu page the sidebar drives the same `?category=` filter, so links and the back button keep working, the counts follow the search and status filters, and **Add item** starts in the chosen category. Where there isn't room (phones, narrow windows) the sidebar becomes a row of category chips above the items.
+- **Main sidebar on the billing page** (only with the category sidebar): **Default** leaves the app's main sidebar as each person last left it. **Always collapsed** opens the billing page with the main sidebar folded to its icons, to make room for the categories and the bill. It can still be expanded there; it folds again on the next visit, and each person's own choice for every other page is kept.
 
 | Shortcut          | Action                                      |
 | ----------------- | ------------------------------------------- |
@@ -265,7 +271,7 @@ Only completed bills count as sales. Days and hours follow the business timezone
 - **Users & Roles** (super admin only): add, edit, reset a password, change a role, delete. You can't delete yourself or change your own role, and the last super admin can't be removed or demoted. Passwords are hashed with bcrypt and need 8+ characters with a letter and a number. SSO accounts have no password and their name and email come from the identity provider.
 - **Staff** (super admin and manager): the people who work at the counter, with an optional title and a "can take payments" switch. They have no login. Turn someone off when they leave; someone who is on past bills can be turned off but not deleted, so those bills keep their name.
 - **Audit log** (super admin and manager): who did what and when, filterable by user, record type, action and date. It records sign-ins, menu and category changes, bills, voids, stock, users and settings. Passwords are never written to it.
-- **Settings** (super admin only), saved one section at a time with an audit entry for each: business profile and logo, currency, locale and time zone, tax, receipt text and paper width, bill number prefix and digits, accent colour (live preview, auto-picked readable text, AA contrast check) and feature toggles. Turning Inventory off hides its navigation; Discounts and Order types hide those controls on the billing screen.
+- **Settings** (super admin only), saved one section at a time with an audit entry for each: business profile and logo, currency, locale and time zone, tax, receipt text and paper width, bill number prefix and digits, accent colour (live preview, auto-picked readable text, AA contrast check), menu layout (grouped or category sidebar, see [Billing screen](#billing-screen)) and feature toggles. Turning Inventory off hides its navigation; Discounts and Order types hide those controls on the billing screen.
 - **Profile**: everyone can edit their own name and email, change their password (not for SSO accounts) and save a theme that follows them to other devices.
 
 ## Inventory

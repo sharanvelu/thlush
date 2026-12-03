@@ -1,6 +1,7 @@
 import { cookies } from "next/headers";
 import { AppShell } from "@/components/layout/app-shell";
 import { hasPermission } from "@/config/permissions";
+import { collapsesNavOnBilling } from "@/lib/menu-layout";
 import { requireUser } from "@/services/AuthService";
 import { getSettings } from "@/services/SettingsService";
 import { lowStock } from "@/services/StockService";
@@ -16,6 +17,7 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
     <AppShell
       user={user}
       defaultSidebarOpen={defaultSidebarOpen}
+      collapseSidebarOnBilling={collapsesNavOnBilling(settings.layout)}
       brand={{ name: settings.business.name || "Thlush", logoUrl: settings.business.logoUrl }}
       features={{ inventory: settings.features.inventory }}
       alerts={alerts}

@@ -81,6 +81,22 @@ export interface AppearanceSettings {
   accent: string | null;
 }
 
+/** How the billing screen and the menu list show categories: collapsible groups, or a category sidebar. */
+export type MenuLayout = "grouped" | "sidebar";
+
+/** The main app sidebar on the billing page, when the category sidebar layout is used. */
+export type BillingNavSidebar = "default" | "collapsed";
+
+export interface LayoutSettings {
+  /** Used by both the billing screen and the menu items list. */
+  menuLayout: MenuLayout;
+  /**
+   * "default" follows each person's own expanded/collapsed choice. "collapsed" folds the main sidebar to its
+   * icons whenever the billing page opens, without changing that choice. Only applies when `menuLayout` is "sidebar".
+   */
+  billingNavSidebar: BillingNavSidebar;
+}
+
 export interface FeatureToggles {
   inventory: boolean;
   discounts: boolean;
@@ -98,6 +114,7 @@ export interface AppSettings {
   packaging: PackagingSettings;
   sso: SsoSettings;
   appearance: AppearanceSettings;
+  layout: LayoutSettings;
   features: FeatureToggles;
 }
 

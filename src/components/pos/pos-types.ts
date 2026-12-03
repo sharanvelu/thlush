@@ -1,5 +1,5 @@
 import type { OrderType } from "@/types/bill";
-import type { PackagingSettings } from "@/types/settings";
+import type { MenuLayout, PackagingSettings } from "@/types/settings";
 
 export type CustomerChoice =
   | { kind: "walkin" }
@@ -36,4 +36,6 @@ export interface PosSettings {
   packaging: PackagingSettings;
   /** Label for a bill with no customer. */
   walkInLabel: string;
+  /** Collapsible category groups, or a category sidebar beside the items. */
+  menuLayout: MenuLayout;
 }

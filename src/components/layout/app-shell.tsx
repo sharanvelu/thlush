@@ -2,13 +2,16 @@ import type { ReactNode } from "react";
 import { AppSidebar, type Brand } from "@/components/layout/app-sidebar";
 import { TopBar } from "@/components/layout/top-bar";
 import { ThemeSync } from "@/components/theme/theme-sync";
-import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar";
+import { NavSidebarProvider } from "@/components/layout/nav-sidebar-provider";
+import { SidebarInset } from "@/components/ui/sidebar";
 import type { LowStockAlerts } from "@/services/StockService";
 import type { SessionUser } from "@/types/user";
 
 interface AppShellProps {
   user: SessionUser;
   defaultSidebarOpen: boolean;
+  /** Hold the main sidebar collapsed on the billing page (the category sidebar layout's option). */
+  collapseSidebarOnBilling: boolean;
   brand: Brand;
   features: { inventory: boolean };
   alerts: LowStockAlerts | null;
@@ -16,9 +19,17 @@ interface AppShellProps {
 }
 
 /** Sidebar + top bar + content area. On phones the sidebar becomes a drawer. */
-export function AppShell({ user, defaultSidebarOpen, brand, features, alerts, children }: AppShellProps) {
+export function AppShell({
+  user,
+  defaultSidebarOpen,
+  collapseSidebarOnBilling,
+  brand,
+  features,
+  alerts,
+  children,
+}: AppShellProps) {
   return (
-    <SidebarProvider defaultOpen={defaultSidebarOpen}>
+    <NavSidebarProvider defaultOpen={defaultSidebarOpen} collapseOnBilling={collapseSidebarOnBilling}>
       <a
         href="#main-content"
         className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-50 focus:rounded-md focus:bg-primary focus:px-3 focus:py-2 focus:text-sm focus:text-primary-foreground"
@@ -33,6 +44,6 @@ export function AppShell({ user, defaultSidebarOpen, brand, features, alerts, ch
           {children}
         </main>
       </SidebarInset>
-    </SidebarProvider>
+    </NavSidebarProvider>
   );
 }
