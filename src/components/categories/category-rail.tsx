@@ -62,9 +62,16 @@ export function CategoryRail({
 }: CategoryNavProps & { variant?: RailVariant }) {
   return (
     <nav aria-label="Categories" className={cn("flex min-h-0 flex-col", className)}>
-      <ul className={cn("flex flex-col gap-1 transition-opacity", paused && "opacity-50")}>
+      {/* A "tab" rail dims each entry's contents instead, so the chosen tab stays opaque where it joins the box. */}
+      <ul className={cn("flex flex-col gap-1 transition-opacity", paused && variant === "list" && "opacity-50")}>
         <li>
-          <RailButton variant={variant} selected={selected === null} onClick={() => onSelect(null)} count={total}>
+          <RailButton
+            variant={variant}
+            paused={paused}
+            selected={selected === null}
+            onClick={() => onSelect(null)}
+            count={total}
+          >
             <span className="flex size-7 shrink-0 items-center justify-center rounded-md bg-muted text-muted-foreground">
               <LayoutGrid className="size-4" aria-hidden />
             </span>
@@ -75,6 +82,7 @@ export function CategoryRail({
           <li key={c.id}>
             <RailButton
               variant={variant}
+              paused={paused}
               selected={selected === c.id}
               onClick={() => onSelect(c.id)}
               count={counts.get(c.id) ?? 0}
@@ -105,12 +113,14 @@ const TAB_SELECTED = [
 
 function RailButton({
   variant,
+  paused,
   selected,
   onClick,
   count,
   children,
 }: {
   variant: RailVariant;
+  paused?: boolean;
   selected: boolean;
   onClick: () => void;
   count: number;
@@ -130,6 +140,7 @@ function RailButton({
         tab && selected && TAB_SELECTED,
         // Unselected tabs stop short of the box, so only the chosen one touches it.
         tab && !selected && "w-[calc(100%-0.5rem)]",
+        tab && paused && "*:opacity-50",
         !selected && "text-foreground hover:bg-accent",
       )}
     >
