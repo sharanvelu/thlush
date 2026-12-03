@@ -1,7 +1,8 @@
 "use client";
 
 import { LayoutGrid } from "lucide-react";
-import type { ReactNode } from "react";
+import { useRef, type CSSProperties, type KeyboardEvent, type PointerEvent, type ReactNode } from "react";
+import type { RailWidth } from "@/hooks/use-rail-width";
 import { CategoryBadge } from "@/components/categories/category-icon";
 import { cn } from "@/lib/utils";
 
@@ -25,6 +26,7 @@ interface CategoryNavProps {
   /** Greys the list out while a search overrides it. */
   paused?: boolean;
   className?: string;
+  style?: CSSProperties;
 }
 
 /**
@@ -46,6 +48,11 @@ export type RailVariant = "list" | "tab";
  */
 export const TAB_RAIL_CLASS = "relative z-10 -mr-4 overflow-y-auto py-6 pr-4";
 
+/** Inline width for a "tab" rail showing `width` pixels of list: the 1rem it reaches into the box is added back. */
+export function tabRailStyle(width: number): CSSProperties {
+  return { width: `calc(${width}px + 1rem)` };
+}
+
 /**
  * Category sidebar for the "sidebar" menu layout (billing screen and menu list): "All items", then each
  * category with its icon, colour and item count. Picking one shows only that category's items.
@@ -59,9 +66,10 @@ export function CategoryRail({
   paused,
   variant = "list",
   className,
+  style,
 }: CategoryNavProps & { variant?: RailVariant }) {
   return (
-    <nav aria-label="Categories" className={cn("flex min-h-0 flex-col", className)}>
+    <nav aria-label="Categories" className={cn("flex min-h-0 flex-col", className)} style={style}>
       {/* A "tab" rail dims each entry's contents instead, so the chosen tab stays opaque where it joins the box. */}
       <ul className={cn("flex flex-col gap-1 transition-opacity", paused && variant === "list" && "opacity-50")}>
         <li>
@@ -75,7 +83,7 @@ export function CategoryRail({
             <span className="flex size-7 shrink-0 items-center justify-center rounded-md bg-muted text-muted-foreground">
               <LayoutGrid className="size-4" aria-hidden />
             </span>
-            <span className="min-w-0 flex-1 truncate">All items</span>
+            <span className="min-w-0 flex-1 leading-snug">All items</span>
           </RailButton>
         </li>
         {categories.map((c) => (
@@ -88,9 +96,8 @@ export function CategoryRail({
               count={counts.get(c.id) ?? 0}
             >
               <CategoryBadge icon={c.icon} color={c.color} className="size-7 rounded-md" />
-              <span className="min-w-0 flex-1 truncate" title={c.name}>
-                {c.name}
-              </span>
+              {/* Long names wrap instead of being cut off; `wrap-anywhere` also breaks a single very long word. */}
+              <span className="min-w-0 flex-1 leading-snug wrap-anywhere">{c.name}</span>
             </RailButton>
           </li>
         ))}
@@ -208,5 +215,89 @@ function StripChip({ selected, onClick, children }: { selected: boolean; onClick
     >
       {children}
     </button>
+  );
+}
+
+/** Pixels moved before a press on the handle counts as a drag, so a stray touch never resizes the list. */
+const DRAG_THRESHOLD = 4;
+/** Pixels per arrow key press; Shift moves three steps. */
+const KEY_STEP = 16;
+
+/**
+ * Drag handle on the edge between a category rail and the box beside it. Drag to resize (saved in this browser),
+ * double-click to go back to the default, or focus it and use the arrow keys, Home and End.
+ *
+ * It takes no space: place it between the rail and the box in a flex row, and it straddles their shared edge.
+ */
+export function RailResizeHandle({ rail, className }: { rail: RailWidth; className?: string }) {
+  const drag = useRef<{ x: number; width: number; moved: boolean } | null>(null);
+  const { width, limits } = rail;
+
+  const onPointerDown = (event: PointerEvent<HTMLDivElement>) => {
+    if (event.button !== 0) return;
+    event.currentTarget.setPointerCapture(event.pointerId);
+    drag.current = { x: event.clientX, width, moved: false };
+  };
+  const onPointerMove = (event: PointerEvent<HTMLDivElement>) => {
+    const state = drag.current;
+    if (!state) return;
+    const dx = event.clientX - state.x;
+    if (!state.moved && Math.abs(dx) < DRAG_THRESHOLD) return;
+    state.moved = true;
+    rail.preview(state.width + dx);
+  };
+  const onPointerUp = (event: PointerEvent<HTMLDivElement>) => {
+    const state = drag.current;
+    drag.current = null;
+    if (state?.moved) rail.commit(state.width + event.clientX - state.x);
+  };
+  const onPointerCancel = () => {
+    drag.current = null;
+    rail.cancel();
+  };
+  const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
+    const step = event.shiftKey ? KEY_STEP * 3 : KEY_STEP;
+    const next =
+      event.key === "ArrowLeft"
+        ? width - step
+        : event.key === "ArrowRight"
+          ? width + step
+          : event.key === "Home"
+            ? limits.min
+            : event.key === "End"
+              ? limits.max
+              : null;
+    if (next === null) return;
+    event.preventDefault();
+    rail.commit(next);
+  };
+
+  return (
+    <div className={cn("relative z-20 w-0 shrink-0 self-stretch", className)}>
+      <div
+        role="separator"
+        aria-orientation="vertical"
+        aria-label="Resize the category list"
+        aria-valuemin={limits.min}
+        aria-valuemax={limits.max}
+        aria-valuenow={width}
+        aria-valuetext={`${width} pixels wide`}
+        tabIndex={0}
+        title="Drag to resize. Double-click to reset."
+        onPointerDown={onPointerDown}
+        onPointerMove={onPointerMove}
+        onPointerUp={onPointerUp}
+        onPointerCancel={onPointerCancel}
+        onDoubleClick={rail.reset}
+        onKeyDown={onKeyDown}
+        className="group absolute inset-y-0 -left-1.5 w-3 cursor-col-resize touch-none outline-none select-none"
+      >
+        {/* A thin accent line shows where to grab, on hover, focus and while dragging. */}
+        <span
+          aria-hidden
+          className="absolute inset-y-2 left-1/2 w-0.5 -translate-x-1/2 rounded-full bg-primary opacity-0 transition-opacity delay-100 group-focus-visible:opacity-100 group-active:opacity-100 group-hover:opacity-100 motion-reduce:transition-none"
+        />
+      </div>
+    </div>
   );
 }

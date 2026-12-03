@@ -28,3 +28,24 @@ export function countByCategory(items: ReadonlyArray<{ categoryId: number }>): M
   for (const item of items) counts.set(item.categoryId, (counts.get(item.categoryId) ?? 0) + 1);
   return counts;
 }
+
+/** Limits for the category sidebar width, in CSS pixels (the visible list, not counting the tab overlap). */
+export interface RailWidthLimits {
+  min: number;
+  max: number;
+  /** Used when nothing valid is saved, and restored by double-clicking the handle. */
+  fallback: number;
+}
+
+/** Keeps a width inside the limits, rounded to whole pixels. */
+export function clampRailWidth(width: number, limits: RailWidthLimits): number {
+  if (!Number.isFinite(width)) return limits.fallback;
+  return Math.round(Math.min(limits.max, Math.max(limits.min, width)));
+}
+
+/** Reads a saved width. Anything missing or unreadable gives the fallback; out-of-range values are clamped. */
+export function parseRailWidth(raw: string | null, limits: RailWidthLimits): number {
+  if (raw === null || raw.trim() === "") return limits.fallback;
+  const value = Number(raw);
+  return Number.isFinite(value) ? clampRailWidth(value, limits) : limits.fallback;
+}
