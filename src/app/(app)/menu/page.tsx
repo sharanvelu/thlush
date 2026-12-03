@@ -5,7 +5,7 @@ import { hasPermission } from "@/config/permissions";
 import { menuListQuerySchema } from "@/lib/validation/menu";
 import { requireAccess } from "@/services/AuthService";
 import { listCategoryOptions } from "@/services/CategoryService";
-import { listMenuItems } from "@/services/MenuService";
+import { countMenuItemsByCategory, listMenuItems } from "@/services/MenuService";
 import { getSettings } from "@/services/SettingsService";
 
 export const metadata: Metadata = { title: "Menu" };
@@ -18,13 +18,17 @@ export default async function MenuPage({ searchParams }: PageProps<"/menu">) {
   const flat = Object.fromEntries(
     Object.entries(raw).map(([key, value]) => [key, Array.isArray(value) ? value[0] : value]),
   );
+  // The layout decides how the list is grouped, and so its default page size, so read it before parsing.
+  const settings = await getSettings();
+  const sidebar = settings.layout.menuLayout === "sidebar";
+  // In the sidebar layout the list is always grouped, so "All items" keeps its category headings.
   // Invalid values fall back to defaults, so a hand-edited URL never errors.
-  const query = menuListQuerySchema.parse(flat);
+  const query = menuListQuerySchema.parse(sidebar ? { ...flat, group: "category" } : flat);
 
-  const [{ rows, total, groupTotals }, categories, settings] = await Promise.all([
+  const [{ rows, total, groupTotals }, categories, categoryCounts] = await Promise.all([
     listMenuItems(query),
     listCategoryOptions(),
-    getSettings(),
+    sidebar ? countMenuItemsByCategory({ q: query.q, status: query.status }) : Promise.resolve(null),
   ]);
 
   return (
@@ -34,6 +38,8 @@ export default async function MenuPage({ searchParams }: PageProps<"/menu">) {
       groupTotals={groupTotals}
       query={query}
       categories={categories}
+      menuLayout={settings.layout.menuLayout}
+      categoryCounts={categoryCounts}
       canManage={hasPermission(user.role, "menu.manage")}
       defaults={{
         inventory: settings.features.inventory,

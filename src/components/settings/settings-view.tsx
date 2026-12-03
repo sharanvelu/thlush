@@ -16,7 +16,7 @@ import { contrastRatio, DEFAULT_ACCENT, isHexColor, readableOn } from "@/lib/col
 import { errorMessage } from "@/lib/api-client";
 import { fileToResizedDataUrl, IMAGE_ACCEPT } from "@/lib/image";
 import { formatMoney } from "@/lib/money";
-import type { AppSettings, PackagingSettings, SsoSettings } from "@/types/settings";
+import type { AppSettings, LayoutSettings, PackagingSettings, SsoSettings } from "@/types/settings";
 
 const CURRENCIES = ["INR", "USD", "EUR", "GBP", "AED", "SGD", "AUD", "CAD", "JPY"];
 const LOCALES = ["en-IN", "en-US", "en-GB", "en-AU", "en-CA", "hi-IN", "ta-IN", "de-DE", "fr-FR"];
@@ -659,6 +659,72 @@ function AppearanceForm({ initial }: GroupProps<"appearance">) {
   );
 }
 
+function LayoutForm({ initial }: GroupProps<"layout">) {
+  const f = useGroupForm("layout", initial);
+  const { values: v, set } = f;
+  const sidebar = v.menuLayout === "sidebar";
+  return (
+    <Section
+      title="Menu layout"
+      description="How the billing screen and the Menu page show items by category. One choice covers both pages."
+      dirty={f.dirty}
+      saving={f.saving}
+      onSave={f.save}
+      onDiscard={f.discard}
+    >
+      <FieldGroup>
+        <Field>
+          <FieldLabel id="ly-menu">Layout</FieldLabel>
+          <ToggleGroup
+            type="single"
+            variant="outline"
+            value={v.menuLayout}
+            onValueChange={(m) => m && set({ menuLayout: m as LayoutSettings["menuLayout"] })}
+            aria-labelledby="ly-menu"
+          >
+            <ToggleGroupItem value="grouped" className="px-4">
+              Grouped
+            </ToggleGroupItem>
+            <ToggleGroupItem value="sidebar" className="px-4">
+              Category sidebar
+            </ToggleGroupItem>
+          </ToggleGroup>
+          <FieldDescription>
+            {sidebar
+              ? "Categories are listed down the left. Clicking one shows only its items. On phones the list becomes a row of category chips above the items."
+              : "Items are listed under collapsible category headings, with a row of category chips to narrow the list."}
+          </FieldDescription>
+        </Field>
+        <Field data-disabled={!sidebar}>
+          <FieldLabel id="ly-nav">Main sidebar on the billing page</FieldLabel>
+          <ToggleGroup
+            type="single"
+            variant="outline"
+            value={v.billingNavSidebar}
+            onValueChange={(m) => m && set({ billingNavSidebar: m as LayoutSettings["billingNavSidebar"] })}
+            disabled={!sidebar}
+            aria-labelledby="ly-nav"
+          >
+            <ToggleGroupItem value="default" className="px-4">
+              Default
+            </ToggleGroupItem>
+            <ToggleGroupItem value="collapsed" className="px-4">
+              Always collapsed
+            </ToggleGroupItem>
+          </ToggleGroup>
+          <FieldDescription>
+            {!sidebar
+              ? "Only used with the category sidebar layout."
+              : v.billingNavSidebar === "collapsed"
+                ? "The billing page always opens with the main sidebar folded to its icons, leaving room for the categories and the bill. It can still be expanded for a while; it folds again on the next visit, and each person's own choice for other pages is kept."
+                : "The main sidebar stays as each person last left it."}
+          </FieldDescription>
+        </Field>
+      </FieldGroup>
+    </Section>
+  );
+}
+
 function SsoForm({ initial }: GroupProps<"sso">) {
   const f = useGroupForm("sso", initial);
   const { values: v, set } = f;
@@ -778,8 +844,9 @@ export function SettingsView({ settings, oidcEnabled }: { settings: AppSettings;
           <BillingForm initial={settings.billing} />
           <PackagingForm initial={settings.packaging} orderTypesEnabled={settings.features.orderTypes} />
         </TabsContent>
-        <TabsContent value="appearance">
+        <TabsContent value="appearance" className="flex flex-col gap-6">
           <AppearanceForm initial={settings.appearance} />
+          <LayoutForm initial={settings.layout} />
         </TabsContent>
         <TabsContent value="features" className="flex flex-col gap-6">
           <FeaturesForm initial={settings.features} />

@@ -22,6 +22,7 @@ import {
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useMemo, useState, useTransition } from "react";
 import { toast } from "sonner";
+import { CategoryRail, CategoryStrip } from "@/components/categories/category-rail";
 import { ConfirmDialog } from "@/components/common/confirm-dialog";
 import { EmptyState } from "@/components/layout/empty-state";
 import { PageHeader } from "@/components/layout/page-header";
@@ -43,6 +44,7 @@ import { cn } from "@/lib/utils";
 import type { CategoryOption } from "@/services/CategoryService";
 import type { BulkResult, DeleteMode, MenuListItem } from "@/services/MenuService";
 import { PAGE_COPY } from "@/config/page-copy";
+import type { MenuLayout } from "@/types/settings";
 
 interface MenuViewProps {
   items: MenuListItem[];
@@ -50,6 +52,10 @@ interface MenuViewProps {
   groupTotals: Record<number, number>;
   query: MenuListQuery;
   categories: CategoryOption[];
+  /** Grouped list, or a category sidebar beside it (Settings → Appearance → Menu layout). */
+  menuLayout: MenuLayout;
+  /** Items per category for the sidebar (search and status applied, category not). Null in the grouped layout. */
+  categoryCounts: Record<number, number> | null;
   canManage: boolean;
   defaults: MenuFormDefaults & { locale: string };
   /** Open the "new item" sheet straight away (used by the quick actions). */
@@ -64,10 +70,13 @@ export function MenuView({
   groupTotals,
   query,
   categories,
+  menuLayout,
+  categoryCounts,
   canManage,
   defaults,
   openNew,
 }: MenuViewProps) {
+  const sidebar = menuLayout === "sidebar";
   const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
@@ -256,6 +265,17 @@ export function MenuView({
   );
   const pageCategoryIds = useMemo(() => [...new Set(items.map((i) => i.categoryId))], [items]);
   const allCollapsed = pageCategoryIds.length > 0 && pageCategoryIds.every((id) => collapsed.has(id));
+  const showCollapseAll = grouped && !query.q && pageCategoryIds.length > 1;
+
+  // Category sidebar. With one category chosen, its heading would only repeat the sidebar, so the list is flat.
+  const railCounts = useMemo(
+    () => new Map(Object.entries(categoryCounts ?? {}).map(([k, n]) => [Number(k), n])),
+    [categoryCounts],
+  );
+  const railTotal = useMemo(() => [...railCounts.values()].reduce((sum, n) => sum + n, 0), [railCounts]);
+  const selectCategory = (id: number | null) => setParams({ category: id === null ? null : String(id) });
+  const showGroups = grouped && !(sidebar && query.category !== undefined);
+  const emptyCategory = sidebar && query.category !== undefined && !query.q && query.status === "all";
 
   return (
     <>
@@ -283,268 +303,315 @@ export function MenuView({
         }
       />
 
-      {/* Toolbar */}
-      <div className="mb-4 flex flex-wrap items-center gap-2" role="search">
-        <div className="relative min-w-52 flex-1 sm:max-w-xs">
-          <Search
-            className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground"
-            aria-hidden
-          />
-          <Input
-            type="search"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            placeholder="Search name, SKU or category"
-            aria-label="Search the menu"
-            className="pl-8"
-          />
-        </div>
-
-        <Select
-          value={query.category !== undefined ? String(query.category) : "all"}
-          onValueChange={(value) => setParams({ category: value === "all" ? null : value })}
-        >
-          <SelectTrigger className="w-44" aria-label="Filter by category">
-            <SelectValue placeholder="All categories" />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="all">All categories</SelectItem>
-            {categories.map((c) => (
-              <SelectItem key={c.id} value={String(c.id)}>
-                {c.name}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-
-        <ToggleGroup
-          type="single"
-          variant="outline"
-          value={query.status}
-          onValueChange={(value) => value && setParams({ status: value === "all" ? null : value })}
-          aria-label="Filter by status"
-        >
-          <ToggleGroupItem value="all">All</ToggleGroupItem>
-          <ToggleGroupItem value="active">Active</ToggleGroupItem>
-          <ToggleGroupItem value="disabled">Disabled</ToggleGroupItem>
-        </ToggleGroup>
-
-        {filtersActive ? (
-          <Button variant="ghost" size="sm" onClick={resetFilters}>
-            <X aria-hidden /> Reset
-          </Button>
-        ) : null}
-
-        {grouped && !query.q && pageCategoryIds.length > 1 ? (
-          <Button
-            variant="ghost"
-            size="sm"
-            className="ml-auto"
-            onClick={() => accordion.setAll(pageCategoryIds, !allCollapsed)}
-          >
-            {allCollapsed ? <ChevronsUpDown aria-hidden /> : <ChevronsDownUp aria-hidden />}
-            {allCollapsed ? "Expand all" : "Collapse all"}
-          </Button>
-        ) : null}
-
-        <label
+      {/* In the sidebar layout the categories sit beside everything below, once there is room (56rem). */}
+      <div className="@container/menu">
+        <div
           className={cn(
-            "flex items-center gap-2 text-sm",
-            !(grouped && !query.q && pageCategoryIds.length > 1) && "ml-auto",
+            sidebar &&
+              "@min-[56rem]/menu:grid @min-[56rem]/menu:grid-cols-[14rem_minmax(0,1fr)] @min-[56rem]/menu:items-start @min-[56rem]/menu:gap-6",
           )}
         >
-          <Switch
-            checked={grouped}
-            onCheckedChange={(checked) => setParams({ group: checked ? null : "none" }, false)}
-            aria-label="Group items by category"
-          />
-          Group by category
-        </label>
+          {sidebar ? (
+            <CategoryRail
+              categories={categories}
+              counts={railCounts}
+              total={railTotal}
+              selected={query.category ?? null}
+              onSelect={selectCategory}
+              className="hidden overflow-y-auto rounded-xl border bg-card/40 p-1.5 @min-[56rem]/menu:sticky @min-[56rem]/menu:top-20 @min-[56rem]/menu:flex @min-[56rem]/menu:max-h-[calc(100dvh-6rem)]"
+            />
+          ) : null}
+          <div className="min-w-0">
+            {/* Toolbar */}
+            <div className="mb-4 flex flex-wrap items-center gap-2" role="search">
+              <div className="relative min-w-52 flex-1 sm:max-w-xs">
+                <Search
+                  className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground"
+                  aria-hidden
+                />
+                <Input
+                  type="search"
+                  value={search}
+                  onChange={(e) => setSearch(e.target.value)}
+                  placeholder="Search name, SKU or category"
+                  aria-label="Search the menu"
+                  className="pl-8"
+                />
+              </div>
 
-        <ToggleGroup
-          type="single"
-          variant="outline"
-          value={query.view}
-          onValueChange={(value) => value && setParams({ view: value === "table" ? null : value }, false)}
-          aria-label="Choose layout"
-        >
-          <ToggleGroupItem value="table" aria-label="Table view">
-            <List aria-hidden />
-          </ToggleGroupItem>
-          <ToggleGroupItem value="grid" aria-label="Grid view">
-            <LayoutGrid aria-hidden />
-          </ToggleGroupItem>
-        </ToggleGroup>
-      </div>
+              {sidebar ? null : (
+                <Select
+                  value={query.category !== undefined ? String(query.category) : "all"}
+                  onValueChange={(value) => setParams({ category: value === "all" ? null : value })}
+                >
+                  <SelectTrigger className="w-44" aria-label="Filter by category">
+                    <SelectValue placeholder="All categories" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="all">All categories</SelectItem>
+                    {categories.map((c) => (
+                      <SelectItem key={c.id} value={String(c.id)}>
+                        {c.name}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              )}
 
-      {/* Bulk actions */}
-      {canManage && selectedIds.length > 0 ? (
-        <div
-          role="region"
-          aria-label="Bulk actions"
-          className="mb-4 flex flex-wrap items-center gap-2 rounded-xl border border-primary/30 bg-accent px-3 py-2"
-        >
-          <span className="mr-1 text-sm font-medium">{selectedIds.length} selected</span>
-          <Button size="sm" variant="outline" disabled={pending} onClick={() => runBulk({ action: "enable" })}>
-            <Eye aria-hidden /> Enable
-          </Button>
-          <Button size="sm" variant="outline" disabled={pending} onClick={() => runBulk({ action: "disable" })}>
-            <EyeOff aria-hidden /> Disable
-          </Button>
-          <Select
-            value=""
-            onValueChange={(value) => void runBulk({ action: "move", categoryId: Number(value) })}
-            disabled={pending}
-          >
-            <SelectTrigger size="sm" className="w-44" aria-label="Move selected items to a category">
-              <FolderInput className="size-3.5" aria-hidden />
-              <SelectValue placeholder="Move to category" />
-            </SelectTrigger>
-            <SelectContent>
-              {categories.map((c) => (
-                <SelectItem key={c.id} value={String(c.id)}>
-                  {c.name}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-          <Button size="sm" variant="destructive" disabled={pending} onClick={() => setBulkDeleteOpen(true)}>
-            <Trash2 aria-hidden /> Delete
-          </Button>
-          <Button size="sm" variant="ghost" className="ml-auto" onClick={() => setRowSelection({})}>
-            Clear selection
-          </Button>
-        </div>
-      ) : null}
+              <ToggleGroup
+                type="single"
+                variant="outline"
+                value={query.status}
+                onValueChange={(value) => value && setParams({ status: value === "all" ? null : value })}
+                aria-label="Filter by status"
+              >
+                <ToggleGroupItem value="all">All</ToggleGroupItem>
+                <ToggleGroupItem value="active">Active</ToggleGroupItem>
+                <ToggleGroupItem value="disabled">Disabled</ToggleGroupItem>
+              </ToggleGroup>
 
-      {/* Results */}
-      <div className={cn("transition-opacity", isPending && "opacity-60")} aria-busy={isPending}>
-        {total === 0 && !filtersActive ? (
-          <EmptyState
-            icon={UtensilsCrossed}
-            title="No menu items yet"
-            description={
-              canManage
-                ? "Add your first item, or import a whole menu from a CSV file."
-                : "Nothing has been added to the menu yet."
-            }
-            action={
-              canManage ? (
-                <div className="flex flex-wrap justify-center gap-2">
-                  <Button onClick={openCreate}>
-                    <Plus aria-hidden /> Add item
+              {filtersActive ? (
+                <Button variant="ghost" size="sm" onClick={resetFilters}>
+                  <X aria-hidden /> Reset
+                </Button>
+              ) : null}
+
+              <div className="ml-auto flex flex-wrap items-center gap-2">
+                {showCollapseAll ? (
+                  <Button variant="ghost" size="sm" onClick={() => accordion.setAll(pageCategoryIds, !allCollapsed)}>
+                    {allCollapsed ? <ChevronsUpDown aria-hidden /> : <ChevronsDownUp aria-hidden />}
+                    {allCollapsed ? "Expand all" : "Collapse all"}
                   </Button>
-                  <Button variant="outline" onClick={() => setImportOpen(true)}>
-                    <Upload aria-hidden /> Import CSV
+                ) : null}
+
+                {/* The sidebar layout always groups "All items"; the sidebar does the filtering. */}
+                {sidebar ? null : (
+                  <label className="flex items-center gap-2 text-sm">
+                    <Switch
+                      checked={grouped}
+                      onCheckedChange={(checked) => setParams({ group: checked ? null : "none" }, false)}
+                      aria-label="Group items by category"
+                    />
+                    Group by category
+                  </label>
+                )}
+
+                <ToggleGroup
+                  type="single"
+                  variant="outline"
+                  value={query.view}
+                  onValueChange={(value) => value && setParams({ view: value === "table" ? null : value }, false)}
+                  aria-label="Choose layout"
+                >
+                  <ToggleGroupItem value="table" aria-label="Table view">
+                    <List aria-hidden />
+                  </ToggleGroupItem>
+                  <ToggleGroupItem value="grid" aria-label="Grid view">
+                    <LayoutGrid aria-hidden />
+                  </ToggleGroupItem>
+                </ToggleGroup>
+              </div>
+            </div>
+
+            {sidebar ? (
+              <CategoryStrip
+                categories={categories}
+                counts={railCounts}
+                selected={query.category ?? null}
+                onSelect={selectCategory}
+                className="mb-4 @min-[56rem]/menu:hidden"
+              />
+            ) : null}
+
+            {/* Bulk actions */}
+            {canManage && selectedIds.length > 0 ? (
+              <div
+                role="region"
+                aria-label="Bulk actions"
+                className="mb-4 flex flex-wrap items-center gap-2 rounded-xl border border-primary/30 bg-accent px-3 py-2"
+              >
+                <span className="mr-1 text-sm font-medium">{selectedIds.length} selected</span>
+                <Button size="sm" variant="outline" disabled={pending} onClick={() => runBulk({ action: "enable" })}>
+                  <Eye aria-hidden /> Enable
+                </Button>
+                <Button size="sm" variant="outline" disabled={pending} onClick={() => runBulk({ action: "disable" })}>
+                  <EyeOff aria-hidden /> Disable
+                </Button>
+                <Select
+                  value=""
+                  onValueChange={(value) => void runBulk({ action: "move", categoryId: Number(value) })}
+                  disabled={pending}
+                >
+                  <SelectTrigger size="sm" className="w-44" aria-label="Move selected items to a category">
+                    <FolderInput className="size-3.5" aria-hidden />
+                    <SelectValue placeholder="Move to category" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {categories.map((c) => (
+                      <SelectItem key={c.id} value={String(c.id)}>
+                        {c.name}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+                <Button size="sm" variant="destructive" disabled={pending} onClick={() => setBulkDeleteOpen(true)}>
+                  <Trash2 aria-hidden /> Delete
+                </Button>
+                <Button size="sm" variant="ghost" className="ml-auto" onClick={() => setRowSelection({})}>
+                  Clear selection
+                </Button>
+              </div>
+            ) : null}
+
+            {/* Results */}
+            <div className={cn("transition-opacity", isPending && "opacity-60")} aria-busy={isPending}>
+              {total === 0 && !filtersActive ? (
+                <EmptyState
+                  icon={UtensilsCrossed}
+                  title="No menu items yet"
+                  description={
+                    canManage
+                      ? "Add your first item, or import a whole menu from a CSV file."
+                      : "Nothing has been added to the menu yet."
+                  }
+                  action={
+                    canManage ? (
+                      <div className="flex flex-wrap justify-center gap-2">
+                        <Button onClick={openCreate}>
+                          <Plus aria-hidden /> Add item
+                        </Button>
+                        <Button variant="outline" onClick={() => setImportOpen(true)}>
+                          <Upload aria-hidden /> Import CSV
+                        </Button>
+                      </div>
+                    ) : undefined
+                  }
+                />
+              ) : total === 0 && emptyCategory ? (
+                <EmptyState
+                  icon={UtensilsCrossed}
+                  title="No items in this category"
+                  description={canManage ? "Add one here, or pick another category." : "Pick another category."}
+                  action={
+                    <div className="flex flex-wrap justify-center gap-2">
+                      {canManage ? (
+                        <Button onClick={openCreate}>
+                          <Plus aria-hidden /> Add item
+                        </Button>
+                      ) : null}
+                      <Button variant="outline" onClick={() => selectCategory(null)}>
+                        Show all items
+                      </Button>
+                    </div>
+                  }
+                />
+              ) : total === 0 ? (
+                <EmptyState
+                  icon={Search}
+                  title="No items match your filters"
+                  description="Try a different search or clear the filters."
+                  action={
+                    <Button variant="outline" onClick={resetFilters}>
+                      Reset filters
+                    </Button>
+                  }
+                />
+              ) : items.length === 0 ? (
+                <EmptyState
+                  icon={UtensilsCrossed}
+                  title="That page is empty"
+                  description="Items were removed since you loaded this page."
+                  action={
+                    <Button variant="outline" onClick={() => setParams({ page: null }, false)}>
+                      Go to the first page
+                    </Button>
+                  }
+                />
+              ) : query.view === "grid" ? (
+                <MenuGrid
+                  items={items}
+                  money={money}
+                  statusOf={statusOf}
+                  actions={actions}
+                  grouped={showGroups}
+                  groupTotals={groupTotals}
+                  collapsed={collapsed}
+                  onToggleGroup={accordion.toggle}
+                />
+              ) : (
+                <MenuTable
+                  items={items}
+                  money={money}
+                  sort={{ field: query.sort, dir: query.dir }}
+                  onSort={onSort}
+                  statusOf={statusOf}
+                  actions={actions}
+                  rowSelection={rowSelection}
+                  onRowSelectionChange={setRowSelection}
+                  grouped={showGroups}
+                  groupTotals={groupTotals}
+                  collapsed={collapsed}
+                  onToggleGroup={accordion.toggle}
+                />
+              )}
+            </div>
+
+            {/* Pagination */}
+            {total > 0 ? (
+              <nav aria-label="Pagination" className="mt-4 flex flex-wrap items-center justify-between gap-3 text-sm">
+                <p className="text-muted-foreground" aria-live="polite">
+                  Showing {first}–{last} of {total}
+                </p>
+                <div className="flex items-center gap-2">
+                  <label className="flex items-center gap-2 text-muted-foreground">
+                    Rows
+                    <Select
+                      value={String(query.pageSize)}
+                      onValueChange={(value) =>
+                        setParams({
+                          pageSize: Number(value) === (grouped ? GROUPED_PAGE_SIZE : FLAT_PAGE_SIZE) ? null : value,
+                        })
+                      }
+                    >
+                      <SelectTrigger size="sm" className="w-18" aria-label="Rows per page">
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {PAGE_SIZES.map((n) => (
+                          <SelectItem key={n} value={String(n)}>
+                            {n}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </label>
+                  <Button
+                    variant="outline"
+                    size="icon"
+                    disabled={query.page <= 1}
+                    onClick={() => setParams({ page: String(query.page - 1) }, false)}
+                    aria-label="Previous page"
+                  >
+                    <ChevronLeft className="size-4" aria-hidden />
+                  </Button>
+                  <span className="min-w-16 text-center tabular-nums">
+                    {query.page} / {totalPages}
+                  </span>
+                  <Button
+                    variant="outline"
+                    size="icon"
+                    disabled={query.page >= totalPages}
+                    onClick={() => setParams({ page: String(query.page + 1) }, false)}
+                    aria-label="Next page"
+                  >
+                    <ChevronRight className="size-4" aria-hidden />
                   </Button>
                 </div>
-              ) : undefined
-            }
-          />
-        ) : total === 0 ? (
-          <EmptyState
-            icon={Search}
-            title="No items match your filters"
-            description="Try a different search or clear the filters."
-            action={
-              <Button variant="outline" onClick={resetFilters}>
-                Reset filters
-              </Button>
-            }
-          />
-        ) : items.length === 0 ? (
-          <EmptyState
-            icon={UtensilsCrossed}
-            title="That page is empty"
-            description="Items were removed since you loaded this page."
-            action={
-              <Button variant="outline" onClick={() => setParams({ page: null }, false)}>
-                Go to the first page
-              </Button>
-            }
-          />
-        ) : query.view === "grid" ? (
-          <MenuGrid
-            items={items}
-            money={money}
-            statusOf={statusOf}
-            actions={actions}
-            grouped={grouped}
-            groupTotals={groupTotals}
-            collapsed={collapsed}
-            onToggleGroup={accordion.toggle}
-          />
-        ) : (
-          <MenuTable
-            items={items}
-            money={money}
-            sort={{ field: query.sort, dir: query.dir }}
-            onSort={onSort}
-            statusOf={statusOf}
-            actions={actions}
-            rowSelection={rowSelection}
-            onRowSelectionChange={setRowSelection}
-            grouped={grouped}
-            groupTotals={groupTotals}
-            collapsed={collapsed}
-            onToggleGroup={accordion.toggle}
-          />
-        )}
-      </div>
-
-      {/* Pagination */}
-      {total > 0 ? (
-        <nav aria-label="Pagination" className="mt-4 flex flex-wrap items-center justify-between gap-3 text-sm">
-          <p className="text-muted-foreground" aria-live="polite">
-            Showing {first}–{last} of {total}
-          </p>
-          <div className="flex items-center gap-2">
-            <label className="flex items-center gap-2 text-muted-foreground">
-              Rows
-              <Select
-                value={String(query.pageSize)}
-                onValueChange={(value) =>
-                  setParams({
-                    pageSize: Number(value) === (grouped ? GROUPED_PAGE_SIZE : FLAT_PAGE_SIZE) ? null : value,
-                  })
-                }
-              >
-                <SelectTrigger size="sm" className="w-18" aria-label="Rows per page">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  {PAGE_SIZES.map((n) => (
-                    <SelectItem key={n} value={String(n)}>
-                      {n}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </label>
-            <Button
-              variant="outline"
-              size="icon"
-              disabled={query.page <= 1}
-              onClick={() => setParams({ page: String(query.page - 1) }, false)}
-              aria-label="Previous page"
-            >
-              <ChevronLeft className="size-4" aria-hidden />
-            </Button>
-            <span className="min-w-16 text-center tabular-nums">
-              {query.page} / {totalPages}
-            </span>
-            <Button
-              variant="outline"
-              size="icon"
-              disabled={query.page >= totalPages}
-              onClick={() => setParams({ page: String(query.page + 1) }, false)}
-              aria-label="Next page"
-            >
-              <ChevronRight className="size-4" aria-hidden />
-            </Button>
+              </nav>
+            ) : null}
           </div>
-        </nav>
-      ) : null}
+        </div>
+      </div>
 
       {canManage ? (
         <>

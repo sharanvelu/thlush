@@ -59,6 +59,10 @@ export const defaultSettings: AppSettings = {
   appearance: {
     accent: null,
   },
+  layout: {
+    menuLayout: "grouped",
+    billingNavSidebar: "default",
+  },
   features: {
     inventory: true,
     discounts: true,

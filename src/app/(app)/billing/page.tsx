@@ -49,6 +49,7 @@ export default async function BillingPage() {
         blockOutOfStock: appSettings.billing.blockOutOfStock,
         packaging: appSettings.packaging,
         walkInLabel: appSettings.billing.defaultCustomerName || "Walk-in customer",
+        menuLayout: appSettings.layout.menuLayout,
       }}
     />
   );
