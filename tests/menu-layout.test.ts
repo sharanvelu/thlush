@@ -1,6 +1,13 @@
 import { describe, expect, it } from "vitest";
 import { defaultSettings } from "@/config";
-import { collapsesNavOnBilling, countByCategory, isBillingPath, navSidebarOpen } from "@/lib/menu-layout";
+import {
+  clampRailWidth,
+  collapsesNavOnBilling,
+  countByCategory,
+  isBillingPath,
+  navSidebarOpen,
+  parseRailWidth,
+} from "@/lib/menu-layout";
 import { settingsSchemas } from "@/lib/validation/settings";
 
 describe("layout settings", () => {
@@ -52,5 +59,24 @@ describe("countByCategory", () => {
     expect(counts.get(1)).toBe(2);
     expect(counts.get(2)).toBe(1);
     expect(counts.get(3)).toBeUndefined();
+  });
+});
+
+describe("category sidebar width", () => {
+  const limits = { min: 160, max: 352, fallback: 192 };
+
+  it("clamps to the limits and rounds", () => {
+    expect(clampRailWidth(100, limits)).toBe(160);
+    expect(clampRailWidth(400, limits)).toBe(352);
+    expect(clampRailWidth(200.6, limits)).toBe(201);
+    expect(clampRailWidth(Number.NaN, limits)).toBe(192);
+  });
+
+  it("reads a saved width, falling back on anything unusable", () => {
+    expect(parseRailWidth("240", limits)).toBe(240);
+    expect(parseRailWidth("9999", limits)).toBe(352);
+    expect(parseRailWidth(null, limits)).toBe(192);
+    expect(parseRailWidth("", limits)).toBe(192);
+    expect(parseRailWidth("wide", limits)).toBe(192);
   });
 });

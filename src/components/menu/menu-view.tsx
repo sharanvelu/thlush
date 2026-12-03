@@ -22,7 +22,13 @@ import {
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useMemo, useState, useTransition } from "react";
 import { toast } from "sonner";
-import { CategoryRail, CategoryStrip, TAB_RAIL_CLASS } from "@/components/categories/category-rail";
+import {
+  CategoryRail,
+  CategoryStrip,
+  RailResizeHandle,
+  TAB_RAIL_CLASS,
+  tabRailStyle,
+} from "@/components/categories/category-rail";
 import { ConfirmDialog } from "@/components/common/confirm-dialog";
 import { EmptyState } from "@/components/layout/empty-state";
 import { PageHeader } from "@/components/layout/page-header";
@@ -38,6 +44,7 @@ import { Switch } from "@/components/ui/switch";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { useCollapsedGroups } from "@/hooks/use-collapsed-groups";
 import { useDebouncedValue } from "@/hooks/use-debounced-value";
+import { useRailWidth } from "@/hooks/use-rail-width";
 import { api, errorMessage } from "@/lib/api-client";
 import { FLAT_PAGE_SIZE, GROUPED_PAGE_SIZE, type MenuListQuery, type MenuSortField } from "@/lib/validation/menu";
 import { cn } from "@/lib/utils";
@@ -63,6 +70,9 @@ interface MenuViewProps {
 }
 
 const PAGE_SIZES = [10, 20, 50, 100];
+/** Category sidebar width, saved per browser. 14rem by default. */
+const RAIL_WIDTH_KEY = "thlush.menu.rail-width";
+const RAIL_LIMITS = { min: 176, max: 352, fallback: 224 };
 
 export function MenuView({
   items,
@@ -259,6 +269,7 @@ export function MenuView({
 
   // Accordion state. While searching, every group stays open so matches are never hidden.
   const accordion = useCollapsedGroups();
+  const rail = useRailWidth(RAIL_WIDTH_KEY, RAIL_LIMITS);
   const collapsed = useMemo<ReadonlySet<number>>(
     () => (query.q ? new Set<number>() : accordion.collapsed),
     [accordion.collapsed, query.q],
@@ -305,7 +316,7 @@ export function MenuView({
 
       {/* In the sidebar layout the categories sit beside everything below, once there is room (56rem). */}
       <div className="@container/menu">
-        <div className={cn(sidebar && "@min-[56rem]/menu:grid @min-[56rem]/menu:grid-cols-[14rem_minmax(0,1fr)]")}>
+        <div className={cn(sidebar && "@min-[56rem]/menu:flex")}>
           {sidebar ? (
             <CategoryRail
               categories={categories}
@@ -314,17 +325,19 @@ export function MenuView({
               selected={query.category ?? null}
               onSelect={selectCategory}
               variant="tab"
-              // Flush against the box (no grid gap) so the chosen category joins it. The box stretches to at
+              // Flush against the box (no gap) so the chosen category joins it. The box stretches to at
               // least the rail's height, so the chosen tab always has box beside it.
               className={cn(
                 TAB_RAIL_CLASS,
-                "hidden self-start @min-[56rem]/menu:sticky @min-[56rem]/menu:top-20 @min-[56rem]/menu:flex @min-[56rem]/menu:max-h-[calc(100dvh-6rem)]",
+                "hidden shrink-0 self-start @min-[56rem]/menu:sticky @min-[56rem]/menu:top-20 @min-[56rem]/menu:flex @min-[56rem]/menu:max-h-[calc(100dvh-6rem)]",
               )}
+              style={tabRailStyle(rail.width)}
             />
           ) : null}
+          {sidebar ? <RailResizeHandle rail={rail} className="hidden @min-[56rem]/menu:block" /> : null}
           <div
             className={cn(
-              "min-w-0",
+              "min-w-0 flex-1",
               // The box the chosen category joins: same colour and border as the tab (TAB_PANEL_CLASS).
               sidebar &&
                 "@min-[56rem]/menu:rounded-xl @min-[56rem]/menu:border @min-[56rem]/menu:bg-card @min-[56rem]/menu:p-4",

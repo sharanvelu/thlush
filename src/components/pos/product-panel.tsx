@@ -4,7 +4,13 @@ import { ChevronsDownUp, ChevronsUpDown, LayoutGrid, List, Minus, Plus, Search, 
 import { useMemo, useState, type KeyboardEvent, type RefObject } from "react";
 import { toast } from "sonner";
 import { CategoryBadge } from "@/components/categories/category-icon";
-import { CategoryRail, CategoryStrip, TAB_RAIL_CLASS } from "@/components/categories/category-rail";
+import {
+  CategoryRail,
+  CategoryStrip,
+  RailResizeHandle,
+  TAB_RAIL_CLASS,
+  tabRailStyle,
+} from "@/components/categories/category-rail";
 import { EmptyState } from "@/components/layout/empty-state";
 import { GroupLabel } from "@/components/menu/menu-group";
 import { ItemThumb, VegMark } from "@/components/menu/menu-primitives";
@@ -16,6 +22,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { useCollapsedGroups } from "@/hooks/use-collapsed-groups";
+import { useRailWidth } from "@/hooks/use-rail-width";
 import { countByCategory } from "@/lib/menu-layout";
 import { D, formatMoney, type Dec } from "@/lib/money";
 import { cn } from "@/lib/utils";
@@ -54,6 +61,9 @@ interface ProductPanelProps {
 }
 
 const STORAGE_KEY = "thlush.pos.collapsed-groups";
+/** Category sidebar width, saved per browser. 12rem by default; it can't squeeze the items or the bill much. */
+const RAIL_WIDTH_KEY = "thlush.pos.rail-width";
+const RAIL_LIMITS = { min: 160, max: 320, fallback: 192 };
 
 export function ProductPanel({
   items,
@@ -68,6 +78,7 @@ export function ProductPanel({
   const [categoryId, setCategoryId] = useState<number | null>(null);
   const [view, setView] = useState<"grid" | "list">("grid");
   const accordion = useCollapsedGroups(STORAGE_KEY);
+  const rail = useRailWidth(RAIL_WIDTH_KEY, RAIL_LIMITS);
 
   const term = query.trim().toLowerCase();
   const sidebar = settings.menuLayout === "sidebar";
@@ -324,9 +335,11 @@ export function ProductPanel({
             // and scrolls on its own instead.
             className={cn(
               TAB_RAIL_CLASS,
-              "hidden w-52 shrink-0 @min-[40rem]/products:sticky @min-[40rem]/products:top-20 @min-[40rem]/products:flex @min-[40rem]/products:max-h-[calc(100dvh-6rem)] @min-[40rem]/products:self-start @min-[1000px]/pos:max-h-none @min-[1000px]/pos:self-stretch",
+              "hidden shrink-0 @min-[40rem]/products:sticky @min-[40rem]/products:top-20 @min-[40rem]/products:flex @min-[40rem]/products:max-h-[calc(100dvh-6rem)] @min-[40rem]/products:self-start @min-[1000px]/pos:max-h-none @min-[1000px]/pos:self-stretch",
             )}
+            style={tabRailStyle(rail.width)}
           />
+          <RailResizeHandle rail={rail} className="hidden @min-[40rem]/products:block" />
           <CategoryStrip
             categories={categories}
             counts={counts}
