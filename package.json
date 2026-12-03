@@ -57,7 +57,7 @@
   },
   "devDependencies": {
     "@tailwindcss/turbopack": "^4",
-    "@types/bcryptjs": "^2.4.6",
+    "@types/bcryptjs": "^3.0.0",
     "@types/node": "^24.19.2",
     "@types/pdfkit": "^0.17.7",
     "@types/react": "^19",
