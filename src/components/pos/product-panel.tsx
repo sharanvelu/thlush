@@ -4,7 +4,7 @@ import { ChevronsDownUp, ChevronsUpDown, LayoutGrid, List, Minus, Plus, Search, 
 import { useMemo, useState, type KeyboardEvent, type RefObject } from "react";
 import { toast } from "sonner";
 import { CategoryBadge } from "@/components/categories/category-icon";
-import { CategoryRail, CategoryStrip } from "@/components/categories/category-rail";
+import { CategoryRail, CategoryStrip, TAB_RAIL_CLASS } from "@/components/categories/category-rail";
 import { EmptyState } from "@/components/layout/empty-state";
 import { GroupLabel } from "@/components/menu/menu-group";
 import { ItemThumb, VegMark } from "@/components/menu/menu-primitives";
@@ -215,7 +215,15 @@ export function ProductPanel({
 
   // Its own container, so the item columns follow the space beside the category sidebar, not the whole panel.
   const results = (
-    <div className="@container/panel min-h-0 flex-1 overflow-y-auto px-0.5 pt-1 pb-4" aria-live="polite">
+    <div
+      className={cn(
+        "@container/panel min-h-0 flex-1 overflow-y-auto px-0.5 pt-1 pb-4",
+        // The box the chosen category joins (sidebar layout, once the sidebar shows): same colour and border as the tab.
+        sidebar &&
+          "@min-[40rem]/products:rounded-xl @min-[40rem]/products:border @min-[40rem]/products:bg-card @min-[40rem]/products:p-3",
+      )}
+      aria-live="polite"
+    >
       {groups.length === 0 ? (
         <EmptyState
           icon={SearchX}
@@ -300,9 +308,10 @@ export function ProductPanel({
       </div>
 
       {sidebar ? (
-        // Sidebar layout: categories down the left, the chosen category's items beside them. Below 40rem of
-        // panel width the sidebar turns into the chip row, so the items keep enough room.
-        <div className="flex min-h-0 flex-1 flex-col gap-3 @min-[40rem]/products:flex-row @min-[40rem]/products:gap-4">
+        // Sidebar layout: categories down the left, the chosen category's items in a box beside them, joined to
+        // the chosen category like a folder tab. Below 40rem of panel width the sidebar turns into the chip row,
+        // so the items keep enough room. No gap at that width: the rail must sit flush against the box.
+        <div className="flex min-h-0 flex-1 flex-col gap-3 @min-[40rem]/products:flex-row @min-[40rem]/products:gap-0">
           <CategoryRail
             categories={categories}
             counts={counts}
@@ -310,7 +319,13 @@ export function ProductPanel({
             selected={categoryId}
             onSelect={setCategoryId}
             paused={term !== ""}
-            className="hidden w-52 shrink-0 overflow-y-auto rounded-xl border bg-card/40 p-1.5 @min-[40rem]/products:sticky @min-[40rem]/products:top-20 @min-[40rem]/products:flex @min-[40rem]/products:max-h-[calc(100dvh-6rem)] @min-[1000px]/pos:max-h-none"
+            variant="tab"
+            // Sticks under the top bar while the page scrolls; in the fixed-height two-pane view it fills the row
+            // and scrolls on its own instead.
+            className={cn(
+              TAB_RAIL_CLASS,
+              "hidden w-52 shrink-0 @min-[40rem]/products:sticky @min-[40rem]/products:top-20 @min-[40rem]/products:flex @min-[40rem]/products:max-h-[calc(100dvh-6rem)] @min-[40rem]/products:self-start @min-[1000px]/pos:max-h-none @min-[1000px]/pos:self-stretch",
+            )}
           />
           <CategoryStrip
             categories={categories}
