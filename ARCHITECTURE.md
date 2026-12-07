@@ -118,12 +118,13 @@ Business-day logic uses the configured business timezone (`src/lib/dates.ts`, `f
 - **POS catalog cache** (`lib/catalog-cache.ts`): the billing screen's catalog is cached with tag `pos-catalog`. Anything that changes menu items, categories or prices must call `invalidatePosCatalog()`.
 - **Printing** (`lib/escpos*.ts`, `print.ts`, `webusb-printer.ts`): the server builds ESC/POS bytes (`/api/bills/[id]/escpos`); the browser sends them via WebUSB, the optional local print agent, or the print dialog. The per-computer choice is stored in localStorage.
 - **Exports**: CSV/XLSX (`BillExport`, `lib/csv.ts`) and PDF (`ReceiptPdf`, `ReportPdf`). Exports cap at 10,000 rows.
+- **Menu import / export** (`MenuService`, pure planning in `services/menu-json.ts`, schemas in `lib/validation/menu.ts`): `GET /api/menu/export` returns CSV, or with `?format=json` a `thlush-menu` v1 JSON file (categories in tab order with their items, variants, add-ons and stock settings; no images, no stock on hand). `POST /api/menu/import` takes `{ content, dryRun }` and `MenuService.importMenu` routes it to the CSV or JSON importer by content (`looksLikeJson`). Both preview first, then write everything in one transaction or nothing, match items by SKU then by name within the category, create missing categories, and call `invalidatePosCatalog()`. In JSON a field left out keeps the current value; category `sortOrder` is applied, item `sortOrder` is ignored because items have no stored order (lists are A to Z).
 - **Photos**: uploaded through `/api/menu/[id]/image`, stored in Neon Object Storage, served publicly for the customer menu via `/api/c/menu/[id]/image`.
 - **SSO logout**: three modes chosen in Settings, logic in `lib/oidc-logout.ts` and `lib/background-logout.ts`.
 
 ## Testing
 
-`npm test` runs Vitest. Tests cover pure logic (calculations, bill and KOT planning, escpos, csv, validation, host routing, settings, reports, dashboards). There are no component or database tests, so keep new logic in pure functions where you can and test it in `tests/<module>.test.ts`. `npm run check` = lint + Prettier check + typecheck + tests. CI runs the same checks as separate required jobs (see "Pull request checks" in the README), plus a migration drift check and a production build.
+`npm test` runs Vitest. Tests cover pure logic (calculations, bill and KOT planning, escpos, csv, menu JSON import/export, validation, host routing, settings, reports, dashboards). There are no component or database tests, so keep new logic in pure functions where you can and test it in `tests/<module>.test.ts`. `npm run check` = lint + Prettier check + typecheck + tests. CI runs the same checks as separate required jobs (see "Pull request checks" in the README), plus a migration drift check and a production build.
 
 ## Where to put new things
 
