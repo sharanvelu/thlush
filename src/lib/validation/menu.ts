@@ -9,6 +9,7 @@ import {
   statusSchema,
   unitSchema,
 } from "@/lib/validation/common";
+import { categoryPatchSchema } from "@/lib/validation/category";
 
 /**
  * Clients send a product photo as a small WebP/PNG/JPEG data URL, or an https link. The server moves a data URL
@@ -133,7 +134,68 @@ export const menuBulkSchema = z.discriminatedUnion("action", [
 ]);
 export type MenuBulkInput = z.output<typeof menuBulkSchema>;
 
+/** A CSV or JSON menu file. The service tells the two apart by their content. */
 export const menuImportSchema = z.object({
-  csv: z.string().min(1, "The file is empty").max(2_000_000, "The file is too large (2 MB maximum)"),
+  content: z.string().min(1, "The file is empty").max(4_000_000, "The file is too large (4 MB maximum)"),
   dryRun: z.boolean().default(true),
+});
+
+export const menuExportQuerySchema = z.object({
+  format: z.enum(["csv", "json"]).catch("csv").default("csv"),
+});
+
+// ---------------------------------------------------------------------------
+// JSON menu file (export and import)
+// ---------------------------------------------------------------------------
+
+export const MENU_JSON_FORMAT = "thlush-menu";
+export const MENU_JSON_VERSION = 1;
+
+/** Hand-edited files often write amounts as numbers (120, 2.5), so accept both and check them as strings. */
+const numberish = z.union([z.string(), z.number()]).transform((v) => (typeof v === "number" ? String(v) : v));
+
+/**
+ * One item in a JSON menu file. Every field but name and price is optional, and a field that is left out keeps the
+ * item's current value on update (new items get the usual defaults). Images are not part of the file.
+ */
+export const menuJsonItemSchema = z.object({
+  name: menuItemShape.name,
+  description: menuItemShape.description.optional(),
+  price: numberish.pipe(moneyString("Price")),
+  sgst: numberish.pipe(percentString("SGST")).optional(),
+  cgst: numberish.pipe(percentString("CGST")).optional(),
+  currency: menuItemShape.currency,
+  status: statusSchema.optional(),
+  sku: menuItemShape.sku.optional(),
+  isVeg: z.boolean().nullable().optional(),
+  variants: z
+    .array(variantSchema.extend({ priceDelta: numberish.pipe(signedMoneyString("Price difference")) }))
+    .max(10, "At most 10 variants")
+    .optional(),
+  addons: z
+    .array(addonSchema.extend({ price: numberish.pipe(moneyString("Add-on price")) }))
+    .max(20, "At most 20 add-ons")
+    .optional(),
+  trackStock: z.boolean().optional(),
+  unit: unitSchema.optional(),
+  reorderLevel: numberish.pipe(quantityField("Reorder level")).optional(),
+  costPrice: numberish.pipe(moneyString("Cost price")).optional(),
+  packagingCharge: numberish.pipe(moneyString("Packaging charge")).optional(),
+  /** Written on export (A to Z within the category). Items have no stored order, so import ignores it. */
+  sortOrder: z.number().int().optional(),
+});
+export type MenuJsonItem = z.output<typeof menuJsonItemSchema>;
+
+/** A category in a JSON menu file. Its items are checked one by one so each error can name the item. */
+export const menuJsonCategorySchema = categoryPatchSchema.required({ name: true }).extend({
+  /** Position in the POS category tabs; lower comes first. */
+  sortOrder: z.number().int().min(0).max(1_000_000).optional(),
+  items: z.array(z.unknown()).default([]),
+});
+export type MenuJsonCategory = z.output<typeof menuJsonCategorySchema>;
+
+export const menuJsonFileSchema = z.object({
+  format: z.literal(MENU_JSON_FORMAT, `"format" must be "${MENU_JSON_FORMAT}"`),
+  version: z.literal(MENU_JSON_VERSION, `"version" must be ${MENU_JSON_VERSION}`),
+  categories: z.array(z.unknown(), `"categories" must be a list`).max(500, "At most 500 categories"),
 });

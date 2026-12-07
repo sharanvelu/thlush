@@ -23,6 +23,14 @@ import {
 import * as AuditService from "@/services/AuditService";
 import { likePattern } from "@/services/CategoryService";
 import { getSettings } from "@/services/SettingsService";
+import {
+  buildMenuJson,
+  looksLikeJson,
+  planMenuJsonImport,
+  type MenuImportError,
+  type MenuJsonFile,
+  type PlannedCategoryValues,
+} from "@/services/menu-json";
 import type { MenuAddon, MenuVariant } from "@/db/schema";
 
 const { menuItems, categories, billItems, stockMovements, purchaseItems } = schema;
@@ -557,7 +565,7 @@ export async function bulkUpdateMenuItems(input: MenuBulkInput, userId: string):
 }
 
 // ---------------------------------------------------------------------------
-// CSV export and import
+// CSV and JSON export and import
 // ---------------------------------------------------------------------------
 
 const CSV_HEADER = [
@@ -599,15 +607,42 @@ export async function exportMenuCsv(filters: MenuFilters): Promise<string> {
   ]);
 }
 
+/** JSON export of the items matching the filters, with variants, add-ons, stock settings and category order. */
+export async function exportMenuJson(filters: MenuFilters): Promise<MenuJsonFile> {
+  const rows = await selectList(and(...filterConditions(filters)), [asc(menuItems.id)], EXPORT_LIMIT, 0);
+  const filtered = Boolean(filters.q || filters.category || (filters.status && filters.status !== "all"));
+  const categoryRows = await db
+    .select({
+      id: categories.id,
+      name: categories.name,
+      description: categories.description,
+      status: categories.status,
+      sortOrder: categories.sortOrder,
+      color: categories.color,
+      icon: categories.icon,
+    })
+    .from(categories);
+  return buildMenuJson(categoryRows, rows, { includeEmpty: !filtered });
+}
+
 export interface ImportResult {
+  format: "csv" | "json";
+  /** CSV rows or JSON items in the file. */
   totalRows: number;
   created: number;
   updated: number;
   /** Categories in the file that do not exist yet; they are created on import. */
   newCategories: string[];
-  errors: Array<{ row: number; message: string }>;
+  /** Existing categories a JSON file sets fields on (sort order, description, ...). Always 0 for CSV. */
+  updatedCategories: number;
+  errors: MenuImportError[];
   /** True only when the data was actually written. */
   committed: boolean;
+}
+
+/** Imports a CSV or JSON menu file, telling them apart by content. */
+export function importMenu(content: string, options: { dryRun: boolean; userId: string }): Promise<ImportResult> {
+  return looksLikeJson(content) ? importMenuJson(content, options) : importMenuCsv(content, options);
 }
 
 const MAX_IMPORT_ROWS = 2000;
@@ -647,7 +682,7 @@ function parseType(value: string): boolean | null | undefined {
   return undefined;
 }
 
-export async function importMenuCsv(csv: string, options: { dryRun: boolean; userId: string }): Promise<ImportResult> {
+async function importMenuCsv(csv: string, options: { dryRun: boolean; userId: string }): Promise<ImportResult> {
   let table: string[][];
   try {
     table = parseCsv(csv);
@@ -695,7 +730,7 @@ export async function importMenuCsv(csv: string, options: { dryRun: boolean; use
 
   dataRows.forEach((row, index) => {
     const rowNumber = index + 2;
-    const fail = (message: string) => errors.push({ row: rowNumber, message });
+    const fail = (message: string) => errors.push({ location: `Row ${rowNumber}`, message });
 
     const categoryName = cell(row, "category");
     if (!categoryName) return fail("Category is required.");
@@ -739,10 +774,12 @@ export async function importMenuCsv(csv: string, options: { dryRun: boolean; use
   });
 
   const result: ImportResult = {
+    format: "csv",
     totalRows: dataRows.length,
     created: planned.filter((p) => p.existingId === null).length,
     updated: planned.filter((p) => p.existingId !== null).length,
     newCategories: [...newCategoryNames.values()],
+    updatedCategories: 0,
     errors: errors.slice(0, MAX_REPORTED_ERRORS),
     committed: false,
   };
@@ -792,7 +829,12 @@ export async function importMenuCsv(csv: string, options: { dryRun: boolean; use
           userId: options.userId,
           action: "menu.import",
           entity: "menu_item",
-          metadata: { created: result.created, updated: result.updated, newCategories: result.newCategories },
+          metadata: {
+            format: "csv",
+            created: result.created,
+            updated: result.updated,
+            newCategories: result.newCategories,
+          },
         },
         tx,
       );
@@ -801,6 +843,134 @@ export async function importMenuCsv(csv: string, options: { dryRun: boolean; use
     if (isUniqueViolation(error)) {
       throw HttpError.conflict(
         "A SKU in the file is already used by an item that was not matched. Fix the SKU and try again.",
+      );
+    }
+    throw error;
+  }
+  invalidatePosCatalog();
+  return { ...result, committed: true };
+}
+
+/** True when a planned category sets anything besides its name (which only identifies it). */
+function hasCategoryChanges(values: PlannedCategoryValues): boolean {
+  return Object.entries(values).some(([key, value]) => key !== "name" && value !== undefined);
+}
+
+async function importMenuJson(content: string, options: { dryRun: boolean; userId: string }): Promise<ImportResult> {
+  const settings = await getSettings();
+  const existingCategories = await db
+    .select({ id: categories.id, name: categories.name, sortOrder: categories.sortOrder })
+    .from(categories);
+  const existingItems = await db
+    .select({ id: menuItems.id, name: menuItems.name, categoryId: menuItems.categoryId, sku: menuItems.sku })
+    .from(menuItems)
+    .where(isNull(menuItems.deletedAt))
+    .limit(50_000);
+
+  let plan: ReturnType<typeof planMenuJsonImport>;
+  try {
+    plan = planMenuJsonImport(
+      content,
+      { categories: existingCategories, items: existingItems },
+      { sgst: settings.tax.defaultSgst, cgst: settings.tax.defaultCgst },
+    );
+  } catch (error) {
+    throw HttpError.badRequest(error instanceof Error ? error.message : "Could not read the file.");
+  }
+
+  const newCategories = plan.categories.filter((c) => c.existingId === null);
+  const result: ImportResult = {
+    format: "json",
+    totalRows: plan.totalItems,
+    created: plan.items.filter((p) => p.existingId === null).length,
+    updated: plan.items.filter((p) => p.existingId !== null).length,
+    newCategories: newCategories.map((c) => c.values.name),
+    updatedCategories: plan.categories.filter((c) => c.existingId !== null && hasCategoryChanges(c.values)).length,
+    errors: plan.errors.slice(0, MAX_REPORTED_ERRORS),
+    committed: false,
+  };
+  const work = plan.items.length + newCategories.length + result.updatedCategories;
+  if (plan.errors.length > 0 || options.dryRun || work === 0) return result;
+
+  try {
+    await db.transaction(async (tx) => {
+      const idByKey = new Map(existingCategories.map((c) => [c.name.toLowerCase(), c.id]));
+      // New categories without a sort order go after every position already used, in the file's order.
+      let nextSort =
+        Math.max(
+          -1,
+          ...existingCategories.map((c) => c.sortOrder),
+          ...plan.categories.map((c) => c.values.sortOrder ?? -1),
+        ) + 1;
+      for (const category of plan.categories) {
+        const { name, ...fields } = category.values;
+        if (category.existingId === null) {
+          const [created] = await tx
+            .insert(categories)
+            .values({ ...fields, name, sortOrder: fields.sortOrder ?? nextSort++, createdUserId: options.userId })
+            .returning({ id: categories.id });
+          if (!created) throw new Error(`Category ${name} insert returned no row`);
+          idByKey.set(category.key, created.id);
+        } else if (hasCategoryChanges(category.values)) {
+          await tx.update(categories).set(fields).where(eq(categories.id, category.existingId));
+        }
+      }
+
+      for (const item of plan.items) {
+        const categoryId = idByKey.get(item.categoryKey);
+        if (categoryId === undefined) throw new Error(`Category ${item.categoryKey} could not be resolved`);
+        const v = item.values;
+        const values = {
+          name: v.name,
+          categoryId,
+          price: parseMoney(v.price),
+          description: v.description,
+          sgst: v.sgst,
+          cgst: v.cgst,
+          currency: v.currency,
+          status: v.status,
+          sku: v.sku,
+          isVeg: v.isVeg,
+          variants: v.variants,
+          addons: v.addons,
+          trackStock: v.trackStock,
+          unit: v.unit,
+          reorderLevel: v.reorderLevel === undefined ? undefined : parseQuantity(v.reorderLevel),
+          costPrice: v.costPrice === undefined ? undefined : parseMoney(v.costPrice),
+          packagingCharge: v.packagingCharge === undefined ? undefined : parseMoney(v.packagingCharge),
+        };
+        // Drizzle skips undefined keys, so fields the file left out keep their value (or the column default).
+        if (item.existingId === null) {
+          await tx.insert(menuItems).values({
+            ...values,
+            currency: values.currency ?? settings.locale.currency,
+            createdUserId: options.userId,
+          });
+        } else {
+          await tx.update(menuItems).set(values).where(eq(menuItems.id, item.existingId));
+        }
+      }
+
+      await AuditService.record(
+        {
+          userId: options.userId,
+          action: "menu.import",
+          entity: "menu_item",
+          metadata: {
+            format: "json",
+            created: result.created,
+            updated: result.updated,
+            newCategories: result.newCategories,
+            updatedCategories: result.updatedCategories,
+          },
+        },
+        tx,
+      );
+    });
+  } catch (error) {
+    if (isUniqueViolation(error)) {
+      throw HttpError.conflict(
+        "A SKU or category name in the file is already used by a row that was not matched. Fix it and try again.",
       );
     }
     throw error;

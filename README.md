@@ -153,6 +153,17 @@ After a bill is saved, the **Bill saved** screen stays open until the cashier cl
 - **Seeing it:** **Feedback** in the People menu (super admin and manager) lists answers with the four ratings, comment, per-item ratings and contact details, averages at the top, and filters for period, order rating and bill number. **Reports > Feedback** gives the same averages per item and for the visit, with CSV and PDF export.
 - Turning the feature off stops new links; feedback already received stays visible. Menu items renamed later keep the name the customer saw.
 
+## Menu import and export
+
+On the **Menu** page, **Export** downloads the items matching the current search, category and status filters, and **Import** (super admin and manager) loads a file. Nothing is saved until the preview is confirmed, and then the whole file is written or none of it.
+
+- **CSV** has the basic fields only: Name, Category, Price, SGST %, CGST %, Currency, Status, SKU, Type (Veg / Non-veg) and Description. Good for editing prices in a spreadsheet.
+- **JSON** carries everything except photos and stock on hand: the item fields above plus variants, add-ons, Track stock, unit, reorder level, cost price and packaging charge, and for each category its description, status, colour, icon and sort order (its place in the category tabs). Use it to move a whole menu between installs or to keep a full backup. An unfiltered export also includes empty categories.
+
+Import rules for both formats: an item with a matching SKU, or with the same name in the same category, is updated; anything else is added, and missing categories are created. Problems are listed by row (CSV) or by `"Category" > "Item"` (JSON). Limits: 2,000 items and 4 MB per file.
+
+JSON specifics. The file starts with `"format": "thlush-menu", "version": 1` and lists `categories`, each with its `items`. On an item only `name` and `price` are required. A field left out keeps the item's current value (new items get the usual defaults, and the default SGST and CGST from Settings); set it to `null`, `""` or `[]` to clear it. Amounts may be written as `"120.50"` or `120.5`. `isVeg` is `true` (veg), `false` (non-veg) or `null`. Items are always listed A to Z, so the `sortOrder` written on each item is only its position in the file and is ignored on import; category `sortOrder` is applied. The import dialog has a **JSON template** showing every field.
+
 ## Billing screen
 
 `/billing` is a two-pane POS: items on the left (search, categories, grid or list), the bill on the right. On phones the bill opens from a bar at the bottom.
@@ -368,17 +379,17 @@ Tables use the `app_` prefix: `users`, `categories`, `menu_items`, `customers`, 
 
 ## Features
 
-| Area                                                                                                                             | Milestone |
-| -------------------------------------------------------------------------------------------------------------------------------- | :-------: |
-| Auth (password + optional SSO), roles, sidebar shell, theme, command palette                                                     | 1 (done)  |
-| Categories (drag to reorder, block-delete) and Menu CRUD: table/grid, filters, bulk actions, photos, variants, CSV import/export | 2 (done)  |
-| POS billing, bill saving, thermal receipts, PDF, WhatsApp/email sharing                                                          | 3 (done)  |
-| Bill History: filters, sort, CSV/XLSX export, reprint, void and refund with restock                                              | 4 (done)  |
-| Dashboard: KPIs with trends, revenue, hourly, category and payment charts, top items, low stock                                  | 5 (done)  |
-| Customers, Users & Roles, Audit log, Settings, Profile                                                                           | 6 (done)  |
-| Inventory: stock, movements, alerts, suppliers                                                                                   | 7 (done)  |
-| Customer feedback: QR link after a bill, public form, Feedback page and report                                                   | 9 (done)  |
-| Reports, accessibility pass, docs                                                                                                | 8 (done)  |
+| Area                                                                                                                                      | Milestone |
+| ----------------------------------------------------------------------------------------------------------------------------------------- | :-------: |
+| Auth (password + optional SSO), roles, sidebar shell, theme, command palette                                                              | 1 (done)  |
+| Categories (drag to reorder, block-delete) and Menu CRUD: table/grid, filters, bulk actions, photos, variants, CSV and JSON import/export | 2 (done)  |
+| POS billing, bill saving, thermal receipts, PDF, WhatsApp/email sharing                                                                   | 3 (done)  |
+| Bill History: filters, sort, CSV/XLSX export, reprint, void and refund with restock                                                       | 4 (done)  |
+| Dashboard: KPIs with trends, revenue, hourly, category and payment charts, top items, low stock                                           | 5 (done)  |
+| Customers, Users & Roles, Audit log, Settings, Profile                                                                                    | 6 (done)  |
+| Inventory: stock, movements, alerts, suppliers                                                                                            | 7 (done)  |
+| Customer feedback: QR link after a bill, public form, Feedback page and report                                                            | 9 (done)  |
+| Reports, accessibility pass, docs                                                                                                         | 8 (done)  |
 
 ## Roadmap
 

@@ -2,6 +2,7 @@
 
 import type { RowSelectionState } from "@tanstack/react-table";
 import {
+  ChevronDown,
   ChevronLeft,
   ChevronRight,
   ChevronsDownUp,
@@ -38,6 +39,12 @@ import { MenuItemSheet, type MenuFormDefaults } from "@/components/menu/menu-ite
 import { MenuTable } from "@/components/menu/menu-table";
 import type { MenuItemActions } from "@/components/menu/menu-types";
 import { Button } from "@/components/ui/button";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
@@ -255,14 +262,18 @@ export function MenuView({
   const first = total === 0 ? 0 : (query.page - 1) * query.pageSize + 1;
   const last = Math.min(total, query.page * query.pageSize);
 
-  const exportHref = useMemo(() => {
-    const params = new URLSearchParams();
-    if (query.q) params.set("q", query.q);
-    if (query.category !== undefined) params.set("category", String(query.category));
-    if (query.status !== "all") params.set("status", query.status);
-    const qs = params.toString();
-    return `/api/menu/export${qs ? `?${qs}` : ""}`;
-  }, [query.category, query.q, query.status]);
+  const exportHref = useCallback(
+    (format: "csv" | "json") => {
+      const params = new URLSearchParams();
+      if (query.q) params.set("q", query.q);
+      if (query.category !== undefined) params.set("category", String(query.category));
+      if (query.status !== "all") params.set("status", query.status);
+      if (format === "json") params.set("format", "json");
+      const qs = params.toString();
+      return `/api/menu/export${qs ? `?${qs}` : ""}`;
+    },
+    [query.category, query.q, query.status],
+  );
 
   const money = { currency: defaults.currency, locale: defaults.locale };
   const grouped = query.group === "category";
@@ -295,11 +306,27 @@ export function MenuView({
         description={canManage ? "Items, prices, tax rates and availability." : "The items available for billing."}
         actions={
           <>
-            <Button variant="outline" asChild>
-              <a href={exportHref} download>
-                <Download aria-hidden /> Export CSV
-              </a>
-            </Button>
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button variant="outline">
+                  <Download aria-hidden /> Export <ChevronDown aria-hidden />
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end" className="w-64">
+                <DropdownMenuItem asChild>
+                  <a href={exportHref("csv")} download className="flex-col items-start gap-0.5">
+                    <span>CSV</span>
+                    <span className="text-xs text-muted-foreground">Basic fields, opens in a spreadsheet</span>
+                  </a>
+                </DropdownMenuItem>
+                <DropdownMenuItem asChild>
+                  <a href={exportHref("json")} download className="flex-col items-start gap-0.5">
+                    <span>JSON</span>
+                    <span className="text-xs text-muted-foreground">Everything, with variants and add-ons</span>
+                  </a>
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
             {canManage ? (
               <>
                 <Button variant="outline" onClick={() => setImportOpen(true)}>
@@ -492,7 +519,7 @@ export function MenuView({
                   title="No menu items yet"
                   description={
                     canManage
-                      ? "Add your first item, or import a whole menu from a CSV file."
+                      ? "Add your first item, or import a whole menu from a CSV or JSON file."
                       : "Nothing has been added to the menu yet."
                   }
                   action={
@@ -502,7 +529,7 @@ export function MenuView({
                           <Plus aria-hidden /> Add item
                         </Button>
                         <Button variant="outline" onClick={() => setImportOpen(true)}>
-                          <Upload aria-hidden /> Import CSV
+                          <Upload aria-hidden /> Import
                         </Button>
                       </div>
                     ) : undefined
