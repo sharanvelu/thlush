@@ -4,6 +4,8 @@ Billing and point-of-sale for restaurants, cafés and small shops. Built with Ne
 
 **Status:** all 8 milestones done (reports, accessibility pass and docs added in milestone 8). See [Roadmap](#roadmap).
 
+> **Moved to Tabwise.** This app is retired: Thlush now runs on Tabwise, an upgraded unified platform. See [Moved to Tabwise](#moved-to-tabwise) for what the deployed site does now.
+
 ## Docs for developers and code agents
 
 | File                                                                   | What it is for                                                                    |
@@ -137,6 +139,19 @@ The seed is safe to re-run: users, categories, items and settings are only inser
 **Sharing previews.** Vercel protects previews by default, so only people signed in to your Vercel team can open them. To share one with reviewers, open Project Settings, Deployment Protection and change **Vercel Authentication**. Preview deployments then need no Vercel login, but anyone with the URL can open the app, so keep preview data fake and never point previews at the production database.
 
 **Custom domain.** Add it under Domains, then update `NEXT_PUBLIC_BASE_URL` and redeploy. If you use SSO, add `<your URL>/api/auth/callback/oidc` as a redirect URI at the identity provider.
+
+## Moved to Tabwise
+
+The site has moved to Tabwise. The proxy (`src/proxy.ts`, rule in `src/lib/migration.ts`) runs this before sign-in, on every request:
+
+| Request                                                              | Response                                                                                                                                                                             |
+| -------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Any page on the POS domain, sign-in included                         | Permanent redirect (308) to `/moved`                                                                                                                                                 |
+| `/moved`                                                             | Notice: the site has moved, notes for staff, a **Go to Tabwise now** button, and an automatic move to `https://thlush.tabwise.org` after 10 seconds (**Stay on this page** stops it) |
+| Any API route on the POS domain (`/api/auth` and `/api/health` too)  | `410 Gone` with `{ "success": false, "error": "Thlush has moved to Tabwise..." }`                                                                                                    |
+| Anything on the customer domain (menu, feedback links, customer API) | Permanent redirect (308) to `https://cst.tabwise.org/thlush/rs-puram`                                                                                                                |
+
+Nobody can sign in any more, so no other page opens. The old pages, routes and data are untouched: delete the migration check in `src/proxy.ts` to bring the site back. The target URLs, the countdown and the notice text live in `src/lib/migration.ts` and `src/components/migration/moved-notice.tsx`.
 
 ## Customer site (public menu)
 

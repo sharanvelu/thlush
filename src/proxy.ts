@@ -4,6 +4,7 @@ import { authConfig } from "@/auth.config";
 import { canAccessPath } from "@/config/permissions";
 import { SITE_HEADER } from "@/lib/customer-theme";
 import { routeForHost } from "@/lib/host-routing";
+import { MOVED_API_MESSAGE, MOVED_PATH, migrationRoute } from "@/lib/migration";
 import type { ApiFailure } from "@/types/api";
 
 /**
@@ -36,6 +37,13 @@ export default auth((req) => {
     allowDirectCustomer: process.env.NODE_ENV !== "production",
   });
   if (route.kind === "not-found") return new NextResponse(null, { status: 404 });
+
+  // The site has moved to Tabwise (see `lib/migration.ts`). Runs before the sign-in check, so nothing old opens.
+  const migration = migrationRoute(route, pathname);
+  if (migration.kind === "redirect") return NextResponse.redirect(new URL(migration.to, nextUrl), 308);
+  if (migration.kind === "gone") return json({ success: false, error: MOVED_API_MESSAGE }, 410);
+  if (pathname === MOVED_PATH) return NextResponse.next();
+
   // The root layout reads this to give the customer site its own theme default (see `lib/customer-theme.ts`).
   // Set on the way in, so a client can't pass one off as a staff request, only as its own.
   const customerHeaders = new Headers(req.headers);
