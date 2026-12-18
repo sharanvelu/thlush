@@ -25,13 +25,15 @@ One Next.js project serves two audiences, chosen by hostname in `src/proxy.ts` (
 - **Customer site** (`APP_DOMAIN_CUSTOMER`): public menu under `src/app/(customer)/c`. The proxy rewrites the customer domain onto `/c/...`, and sets the `x-thlush-site` header so the root layout picks the customer theme default.
 - With both domain vars empty (local, previews) everything is reachable and the customer pages live at `/c`. Once either is set, any unknown host gets an empty 404.
 
+**Moved to Tabwise.** Before any of this, the proxy applies `src/lib/migration.ts`: the customer domain (and `/c` locally) redirects permanently to Tabwise, every POS page redirects permanently to the public notice at `/moved` (`src/app/(migration)/moved`), and every POS API route, including `/api/auth` and `/api/health`, returns `410`. Only `/moved` and `/brand-icon` are still served. See "Moved to Tabwise" in the README.
+
 Customer pages have their own theme rules (light/dark/system, key `customer-theme`); see [STYLE.md](STYLE.md#customer-site).
 
 ## Directory map
 
 ```
 src/
-  proxy.ts            Host routing, sign-in redirect, coarse role check (runs on every request)
+  proxy.ts            Tabwise move redirects, host routing, sign-in redirect, coarse role check (runs on every request)
   auth.ts, auth.config.ts   Auth.js setup (config is edge-safe, auth.ts adds DB and password logic)
   env.ts              Zod-validated env vars. config.ts: static app config + default runtime settings
   app/
@@ -40,6 +42,7 @@ src/
     (auth)/login      Sign-in page
     (print)/receipt/[id]   Printable receipt page
     (customer)/c      Public customer menu (own layout + theme toggle)
+    (migration)/moved Public "moved to Tabwise" notice every POS page redirects to
     api/              REST route handlers (one folder per resource, see below)
     actions/auth.ts   Server actions (sign in/out only; everything else is an API route)
   components/

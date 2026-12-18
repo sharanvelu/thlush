@@ -29,6 +29,8 @@ npm run db:migrate && npm run db:seed
 npm run dev              # http://localhost:3000, sign in as admin@thlush.local / Password@123
 ```
 
+**The site has moved to Tabwise**: every POS page now redirects to the `/moved` notice and sign-in is closed, locally too (see "Moved to Tabwise" in the README). To work on the old app, remove the migration check in `src/proxy.ts` on your machine.
+
 Run `npm run check` (lint, formatting, typecheck, tests) before saying work is done, and `npm run build` for UI or routing changes. CI runs the same plus a migration drift check.
 
 ## Rules that are easy to get wrong
